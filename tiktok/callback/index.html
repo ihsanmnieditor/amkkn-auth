@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>AMK KN Auto Post: TikTok</title>
+<style>
+:root{--bg:#0b1220;--fg:#e8eef5;--muted:#9fb3c8;--acc:#00ADEF}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:24px 16px}
+main{max-width:520px;margin:0 auto}
+code{display:block;word-break:break-all;background:#13203a;padding:12px;border-radius:8px;margin:12px 0}
+button{background:var(--acc);color:#04121c;border:0;border-radius:8px;padding:10px 16px;font-weight:700}
+p.k{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>AMK KN Auto Post</h1>
+<div id="isi"></div>
+<p class="k">Kod ini sah beberapa minit sahaja dan tidak boleh digunakan tanpa Client Secret. Jangan kongsi dalam grup
+atau media sosial. Tutup halaman ini selepas menyalin.</p>
+</main>
+<script>
+const q=new URLSearchParams(location.search),kod=q.get('code'),ralat=q.get('error'),el=document.getElementById('isi');
+if(kod){el.innerHTML='<p>TikTok berjaya dihubungkan. Salin kod di bawah dan masukkan dalam borang selamat yang Umar buka dalam sesi Claude.</p><code id="k"></code><button id="s">Salin kod</button>';
+  document.getElementById('k').textContent=kod;
+  document.getElementById('s').onclick=async()=>{try{await navigator.clipboard.writeText(kod);document.getElementById('s').textContent='Disalin'}catch(e){}};
+  history.replaceState(null,'',location.pathname)}
+else if(ralat){el.textContent='TikTok memulangkan ralat: '+ralat+' '+(q.get('error_description')||'')}
+else{el.textContent='Halaman callback TikTok untuk AMK KN Auto Post.'}
+</script>
+</body>
+</html>
