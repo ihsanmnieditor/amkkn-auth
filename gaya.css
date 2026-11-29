@@ -5,3 +5,4 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:24px}header img{wi
 h1{font-size:1.6rem;margin:0}h2{font-size:1.15rem;margin:28px 0 8px;color:var(--acc)}p,li{color:#d6e0ea}
 a{color:var(--acc)}nav{display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:36px;padding-top:16px;font-size:.95rem}
 .k{color:var(--muted);font-size:.9rem}
+h3{font-size:1.02rem;margin:20px 0 6px;color:#cfe8f6}
