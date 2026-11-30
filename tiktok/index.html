@@ -4,7 +4,7 @@
 <header><img src="/amkkn-auth/ikon.png" alt="AMK Kuala Nerus logo"><h1>TikTok dashboard</h1></header>
 <div class="kad" id="akaun"><p class="k">Loading account…</p></div>
 <h2>Approved posters</h2>
-<p class="k">Posters below were approved by our leader. Choose <b>Post to TikTok</b> to set privacy and settings and post now, or <b>Send to inbox as draft</b> to finish it in the TikTok app.</p>
+<p class="k">Posters below were approved by our leader. Send one to the connected account's TikTok inbox as a draft, then open the TikTok app notification to edit and post it yourself.</p>
 <div id="senarai"><p class="k">Loading…</p></div>
 <nav><a href="/amkkn-auth/">Home</a><a href="/amkkn-auth/tiktok/connect/">Connect TikTok</a><a href="/amkkn-auth/terms/">Terms of Service</a><a href="/amkkn-auth/privacy/">Privacy Policy</a></nav></main>
 <script>
@@ -17,6 +17,6 @@ async function muat(){const nc='?t='+Date.now();
       :'<p><b>No TikTok account connected.</b></p><p><a class="btn" href="/amkkn-auth/tiktok/connect/">Connect TikTok</a></p>'}catch(e){}
   try{const L=await (await fetch('/amkkn-auth/antrian/index.json'+nc)).json();const el=document.getElementById('senarai');
     el.innerHTML=L.length?L.map(p=>{const [k,t]=LBL[p.status]||['','Ready'];return '<div class="kad post"><img src="/amkkn-auth/antrian/'+esc(p.id)+'/'+esc(p.gambar||'poster.jpg')+'" alt=""><div><b>'+esc(p.tajuk)+'</b><div class="kapsyen">'+esc(p.kapsyen)+'</div><span class="lencana '+k+'">'+t+'</span> '+
-      (p.status==='PUBLISH_COMPLETE'?'<p class="k" style="margin-top:8px">Posted to TikTok ('+esc(p.privasi||'')+'). It may take a few minutes to appear on the profile.</p>':p.status==='SEND_TO_USER_INBOX'?'<p class="k" style="margin-top:8px">Open TikTok, tap the inbox notification, then edit and post.</p>':'<p style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn merah kecil" href="/amkkn-auth/tiktok/post/?id='+esc(p.id)+'">Post to TikTok</a><a class="btn garis kecil" href="'+isu('tiktok:send '+p.id)+'" target="_blank" rel="noopener">Send to inbox as draft</a></p>')+'</div></div>'}).join(''):'<p class="k">No approved posters yet.</p>'}catch(e){}}
+      (p.status==='PUBLISH_COMPLETE'?'<p class="k" style="margin-top:8px">Posted to TikTok ('+esc(p.privasi||'')+'). It may take a few minutes to appear on the profile.</p>':p.status==='SEND_TO_USER_INBOX'?'<p class="k" style="margin-top:8px">Open TikTok, tap the inbox notification, then edit and post.</p>':'<p style="margin-top:10px"><a class="btn merah kecil" href="'+isu('tiktok:send '+p.id)+'" target="_blank" rel="noopener">Send to TikTok inbox</a></p>')+'</div></div>'}).join(''):'<p class="k">No approved posters yet.</p>'}catch(e){}}
 muat();setInterval(muat,10000);
 </script></body></html>
