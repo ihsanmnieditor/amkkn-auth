@@ -24,7 +24,10 @@ atau media sosial. Tutup halaman ini selepas menyalin.</p>
 </main>
 <script>
 const q=new URLSearchParams(location.search),kod=q.get('code'),ralat=q.get('error'),el=document.getElementById('isi');
-if(kod){el.innerHTML='<p>TikTok berjaya dihubungkan. Salin kod di bawah dan masukkan dalam borang selamat yang Umar buka dalam sesi Claude.</p><code id="k"></code><button id="s">Salin kod</button>';
+let jangka=null;try{jangka=sessionStorage.getItem('tiktok_state')}catch(e){}
+const stateOk=!jangka||jangka===q.get('state');
+if(kod&&!stateOk){el.textContent='Pengesahan keselamatan (state) tidak sepadan. Sila mula semula dari halaman Connect TikTok.'}
+else if(kod){el.innerHTML='<p>TikTok berjaya dihubungkan. Salin kod di bawah dan masukkan dalam borang selamat yang Umar buka dalam sesi Claude.</p><code id="k"></code><button id="s">Salin kod</button>';
   document.getElementById('k').textContent=kod;
   document.getElementById('s').onclick=async()=>{try{await navigator.clipboard.writeText(kod);document.getElementById('s').textContent='Disalin'}catch(e){}};
   history.replaceState(null,'',location.pathname)}

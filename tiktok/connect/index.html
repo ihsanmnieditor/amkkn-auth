@@ -1,0 +1,24 @@
+<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Connect TikTok | AMK KN AP-AI Office</title><link rel="icon" href="/amkkn-auth/ikon.png"><link rel="stylesheet" href="/amkkn-auth/gaya.css">
+<style>.btn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#000;border:0;border-radius:10px;padding:14px 22px;font:700 1.05rem system-ui;cursor:pointer;text-decoration:none}
+.kad{border:1px solid var(--line);border-radius:14px;padding:20px;margin:20px 0}ul.s li{margin:4px 0}</style></head><body><main>
+<header><img src="/amkkn-auth/ikon.png" alt="Logo AMK Kuala Nerus"><h1>Connect TikTok</h1></header>
+<p>Connect the official <b>AMK Kuala Nerus</b> TikTok account to <b>AMK KN AP-AI Office</b>. After connecting, posts approved by our leader in the office are published to this account on schedule.</p>
+<div class="kad"><p><b>Permissions requested</b></p><ul class="s">
+<li><b>user.info.basic</b>: confirm which account is connected (open ID, display name).</li>
+<li><b>video.publish</b>: publish approved posters and captions to this account (Direct Post).</li>
+<li><b>video.upload</b>: send content to this account's TikTok inbox as a draft.</li></ul>
+<p><button class="btn" id="sambung" type="button">Connect TikTok</button></p>
+<p class="k">You will be taken to TikTok to log in and approve. You can revoke access any time in TikTok: Settings and privacy, Security, Manage app permissions.</p></div>
+<p class="k">Sambungkan akaun TikTok rasmi AMK Kuala Nerus. Hanya pentadbir AMK KN.</p>
+<nav><a href="/amkkn-auth/">Laman utama</a><a href="/amkkn-auth/terms/">Terms of Service</a><a href="/amkkn-auth/privacy/">Privacy Policy</a></nav></main>
+<script>
+const CLIENT_KEY='sbaw2xon7fgf183b30';
+const REDIRECT='https://ihsanmnieditor.github.io/amkkn-auth/tiktok/callback/';
+document.getElementById('sambung').onclick=()=>{
+  const a=new Uint8Array(16);crypto.getRandomValues(a);const state=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');
+  try{sessionStorage.setItem('tiktok_state',state)}catch(e){}
+  const q=new URLSearchParams({client_key:CLIENT_KEY,scope:'user.info.basic,video.publish,video.upload',response_type:'code',redirect_uri:REDIRECT,state});
+  location.href='https://www.tiktok.com/v2/auth/authorize/?'+q.toString()};
+</script></body></html>
