@@ -2,7 +2,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Admin device | AMK KN AP-AI Office</title><link rel="icon" href="/amkkn-auth/ikon.png">
 <link rel="stylesheet" href="/amkkn-auth/gaya.css"><link rel="stylesheet" href="/amkkn-auth/tiktok/tt.css"></head><body><main>
 <header><img src="/amkkn-auth/ikon.png" alt="AMK Kuala Nerus logo"><h1>Admin device</h1></header>
-<div class="kad"><p id="st" class="k">Checking…</p>
+<div class="kad"><p id="st" style="font-weight:700;font-size:1.05rem;padding:12px;border-radius:10px;background:#333">Checking…</p>
 <p class="k">Paste the admin's GitHub fine-grained token (repository <b>amkkn-auth</b> only, permission <b>Issues: Read and write</b>). It is stored only in this browser on this device.</p>
 <p><input id="t" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg);font:1rem system-ui"></p>
 <p><button class="btn merah" id="s">Save on this device</button> <button class="btn garis kecil" id="b">Remove</button></p></div>
@@ -10,10 +10,17 @@
 <script src="/amkkn-auth/tiktok/admin.js"></script>
 <script>
 const st=document.getElementById('st');
-async function semak(){if(!Admin.ada()){st.textContent='No admin token on this device.';return}
-  try{const u=await Admin.gh('https://api.github.com/user');st.textContent=u.login==='ihsanmnieditor'?'Ready: this device sends requests as '+u.login+'.':'Token belongs to '+u.login+', not the repository owner. Requests will be ignored.'}
-  catch(e){st.textContent='Token not working ('+e.message+').'}}
-document.getElementById('s').onclick=()=>{const v=document.getElementById('t').value.trim();if(v){Admin.simpan(v);document.getElementById('t').value='';semak()}};
+function papar(t,w){st.textContent=t;st.style.background={ok:'#14532d',gagal:'#7f1d1d',tunggu:'#713f12'}[w]||'#333'}
+async function semak(){if(!Admin.ada()){papar('No admin token on this device yet.','');return}
+  const tk=Admin.token();papar('Checking token '+tk.slice(0,15)+'… with GitHub','tunggu');
+  const ms=new AbortController();const tm=setTimeout(()=>ms.abort(),15000);
+  try{const r=await fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'},cache:'no-store',signal:ms.signal});clearTimeout(tm);
+    if(!r.ok){papar('Token not working (GitHub '+r.status+'). Check you copied the whole token, then save again.','gagal');return}
+    const u=await r.json();u.login==='ihsanmnieditor'?papar('Ready ✓ This device sends requests as '+u.login+'.','ok'):papar('Token belongs to '+u.login+', not the repository owner.','gagal')}
+  catch(e){clearTimeout(tm);papar('Could not reach GitHub ('+(e.name==='AbortError'?'timeout':e.message)+'). Check internet, then tap Save again.','gagal')}}
+document.getElementById('s').onclick=()=>{const v=document.getElementById('t').value.replace(/\s+/g,'');if(!v){papar('Paste the token first.','gagal');return}
+  Admin.simpan(v);if(Admin.token()!==v){papar('This browser blocked saving (private/incognito mode?). Use normal Chrome.','gagal');return}
+  document.getElementById('t').value='';semak()};
 document.getElementById('b').onclick=()=>{Admin.simpan('');semak()};
 semak();
 </script></body></html>
