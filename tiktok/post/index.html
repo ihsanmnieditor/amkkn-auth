@@ -2,15 +2,18 @@
 <meta name="robots" content="noindex,nofollow"><title>Post to TikTok | AMK KN AP-AI Office</title><link rel="icon" href="/amkkn-auth/ikon.png">
 <link rel="stylesheet" href="/amkkn-auth/gaya.css"><link rel="stylesheet" href="/amkkn-auth/tiktok/tt.css">
 <style>label.b{display:block;font-weight:700;margin:16px 0 6px}select,textarea,input[type=text]{width:100%;box-sizing:border-box;background:#0f1726;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
-textarea{min-height:110px}.baris{display:flex;align-items:center;gap:10px;margin:8px 0}.nota{font-size:.85rem;color:var(--muted)}.pratonton{width:100%;max-width:340px;border-radius:12px;display:block}
-.suis{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.btn[disabled]{opacity:.45;cursor:not-allowed}</style></head><body><main>
+textarea{min-height:110px}.baris{display:flex;align-items:flex-start;gap:10px;margin:8px 0}.nota{font-size:.85rem;color:var(--muted)}.pratonton{width:100%;max-width:340px;border-radius:12px;display:block}
+.suis{display:flex;justify-content:space-between;align-items:center;margin-top:16px}</style></head><body><main>
 <header><img src="/amkkn-auth/ikon.png" alt="AMK Kuala Nerus logo"><h1>Post to TikTok</h1></header>
 <div id="isi"><p class="k">Loading…</p></div>
 <nav><a href="/amkkn-auth/tiktok/">TikTok dashboard</a><a href="/amkkn-auth/terms/">Terms of Service</a><a href="/amkkn-auth/privacy/">Privacy Policy</a></nav></main>
 <script>
 const GH='https://github.com/ihsanmnieditor/amkkn-auth/issues/new',id=new URLSearchParams(location.search).get('id')||'',el=document.getElementById('isi');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const g=i=>document.getElementById(i);
 const NAMA={PUBLIC_TO_EVERYONE:'Everyone',MUTUAL_FOLLOW_FRIENDS:'Friends',FOLLOWER_OF_CREATOR:'Followers',SELF_ONLY:'Only me'};
+const MUZIK='<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>';
+const BC='<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a>';
 (async()=>{const nc='?t='+Date.now();
   const [c,L]=await Promise.all([fetch('/amkkn-auth/data/creator.json'+nc).then(r=>r.json()).catch(()=>({})),fetch('/amkkn-auth/antrian/index.json'+nc).then(r=>r.json()).catch(()=>[])]);
   const p=L.find(x=>x.id===id);
@@ -21,23 +24,24 @@ const NAMA={PUBLIC_TO_EVERYONE:'Everyone',MUTUAL_FOLLOW_FRIENDS:'Friends',FOLLOW
    '<div class="kad"><img class="pratonton" src="/amkkn-auth/antrian/'+esc(p.id)+'/'+esc(p.gambar||'poster.jpg')+'" alt="Poster preview"><p class="nota">Photo post (1 image).</p>'+
    '<label class="b" for="tajuk">Title</label><input type="text" id="tajuk" maxlength="90" value="'+esc(p.tajuk)+'">'+
    '<label class="b" for="kapsyen">Caption</label><textarea id="kapsyen" maxlength="4000">'+esc(p.kapsyen)+'</textarea>'+
-   '<label class="b" for="privasi">Who can view this post</label><select id="privasi"><option value="" selected disabled>Select privacy</option>'+opsyen+'</select><p class="nota" id="nota-privasi"></p>'+
+   '<label class="b" for="privasi">Who can view this post</label><select id="privasi"><option value="" selected disabled>Select privacy</option>'+opsyen+'</select>'+
    '<label class="b">Allow users to</label><div class="baris"><input type="checkbox" id="komen"'+(c.comment_disabled?' disabled':'')+'><label for="komen">Comment</label></div>'+(c.comment_disabled?'<p class="nota">Comments are turned off in this account\'s TikTok settings.</p>':'')+'<p class="nota">Duet and Stitch are not available for photo posts.</p>'+
    '<div class="suis"><b>Disclose post content</b><input type="checkbox" id="komersial" aria-label="Disclose commercial content"></div><p class="nota">Turn on to disclose that this post promotes goods or services in exchange for something of value.</p>'+
-   '<div id="pilih-komersial" hidden><div class="baris"><input type="checkbox" id="jenama"><label for="jenama"><b>Your brand</b>: you are promoting yourself or your own business. Labeled as "Promotional content".</label></div>'+
-   '<div class="baris"><input type="checkbox" id="berbayar"><label for="berbayar"><b>Branded content</b>: you are promoting another brand or a third party. Labeled as "Paid partnership".</label></div><p class="nota" id="label-komersial"></p></div>'+
-   '<p class="nota" id="setuju">By posting, you agree to TikTok\'s <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</p>'+
+   '<div id="pilihkomersial" hidden><div class="baris"><input type="checkbox" id="jenama"><label for="jenama"><b>Your brand</b>: you are promoting yourself or your own business. Labeled as "Promotional content".</label></div>'+
+   '<div class="baris"><input type="checkbox" id="berbayar"><label for="berbayar"><b>Branded content</b>: you are promoting another brand or a third party. Labeled as "Paid partnership".</label></div><p class="nota" id="labelkomersial"></p></div>'+
+   '<p class="nota" id="setuju"></p>'+
    '<p><a class="btn merah" id="hantar" role="button" aria-disabled="true">Post to TikTok</a></p><p class="nota" id="status">After posting, it may take a few minutes for the post to process and appear on the profile.</p></div>';
-  const $=i=>document.getElementById(i),btn=;
-  function semak(){const kom=.checked,j=.checked,b=.checked;.hidden=!kom;
-    const so=[....options].find(o=>o.value==='SELF_ONLY');if(so){so.disabled=kom&&b;so.textContent=kom&&b?'Only me (not available for branded content)':'Only me'}
-    if(kom&&b&&.value==='SELF_ONLY').value='';
-    .textContent=!kom?'':b?'Your photo will be labeled as "Paid partnership".':j?'Your photo will be labeled as "Promotional content".':'You need to indicate if your content promotes yourself, a third party, or both.';
-    .innerHTML='By posting, you agree to TikTok\'s '+(kom&&b?'<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a> and ':'')+'<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.';
-    const ok=.value&&(!kom||j||b);btn.setAttribute('aria-disabled',ok?'false':'true');btn.style.opacity=ok?1:.45;
-    if(ok){const o={privacy:.value,comment:.checked,your_brand:kom&&j,branded:kom&&b,title:.value,caption:.value};
-      btn.href=GH+'?'+new URLSearchParams({title:'tiktok:publish '+p.id,body:'Post to TikTok request from AMK KN AP-AI Office.\n\n```json\n'+JSON.stringify(o,null,1)+'\n```'});btn.target='_blank'}else btn.removeAttribute('href')}
-  ['privasi','komen','komersial','jenama','berbayar','tajuk','kapsyen'].forEach(i=>&&.addEventListener('input',semak));semak();
-  btn.addEventListener('click',e=>{if(btn.getAttribute('aria-disabled')==='true'){e.preventDefault();return}.textContent='Confirm the request on the next page. Your post is then processed by our server and may take a few minutes to appear on your TikTok profile.'});
+  const btn=g('hantar');
+  function semak(){const kom=g('komersial').checked,j=g('jenama').checked,b=g('berbayar').checked;g('pilihkomersial').hidden=!kom;
+    const so=[...g('privasi').options].find(o=>o.value==='SELF_ONLY');if(so){so.disabled=kom&&b;so.textContent=kom&&b?'Only me (not available for branded content)':'Only me'}
+    if(kom&&b&&g('privasi').value==='SELF_ONLY')g('privasi').value='';
+    g('labelkomersial').textContent=!kom?'':b?'Your photo will be labeled as "Paid partnership".':j?'Your photo will be labeled as "Promotional content".':'You need to indicate if your content promotes yourself, a third party, or both.';
+    g('setuju').innerHTML='By posting, you agree to TikTok\'s '+(kom&&b?BC+' and ':'')+MUZIK+'.';
+    const ok=!!g('privasi').value&&(!kom||j||b);btn.setAttribute('aria-disabled',ok?'false':'true');btn.style.opacity=ok?1:.45;
+    if(ok){const o={privacy:g('privasi').value,comment:g('komen').checked,your_brand:kom&&j,branded:kom&&b,title:g('tajuk').value,caption:g('kapsyen').value};
+      btn.href=GH+'?'+new URLSearchParams({title:'tiktok:publish '+p.id,body:'Post to TikTok request from AMK KN AP-AI Office.\n\n```json\n'+JSON.stringify(o,null,1)+'\n```'});btn.target='_blank';btn.rel='noopener'}
+    else btn.removeAttribute('href')}
+  ['privasi','komen','komersial','jenama','berbayar','tajuk','kapsyen'].forEach(i=>{const x=g(i);if(x){x.addEventListener('input',semak);x.addEventListener('change',semak)}});semak();
+  btn.addEventListener('click',e=>{if(btn.getAttribute('aria-disabled')==='true'){e.preventDefault();return}g('status').textContent='Confirm the request on the next page. Your post is then processed by our server and may take a few minutes to appear on your TikTok profile.'});
 })();
 </script></body></html>
