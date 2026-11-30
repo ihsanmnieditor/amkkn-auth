@@ -4,13 +4,22 @@
 <header><img src="/amkkn-auth/ikon.png" alt="AMK Kuala Nerus logo"><h1>TikTok authorization</h1></header>
 <div class="kad" id="isi"><p>TikTok authorization page for AMK KN AP-AI Office.</p></div>
 <nav><a href="/amkkn-auth/">Home</a><a href="/amkkn-auth/tiktok/">TikTok dashboard</a><a href="/amkkn-auth/privacy/">Privacy Policy</a></nav></main>
+<script src="/amkkn-auth/tiktok/admin.js"></script>
 <script>
 const q=new URLSearchParams(location.search),kod=q.get('code'),ralat=q.get('error'),el=document.getElementById('isi');
 let jangka=null;try{jangka=sessionStorage.getItem('tiktok_state')}catch(e){}
 if(kod&&jangka&&jangka!==q.get('state')){el.innerHTML='<p>Security check failed (state mismatch). Please start again from <a href="/amkkn-auth/tiktok/connect/">Connect TikTok</a>.</p>'}
 else if(kod){
-  const url='https://github.com/ihsanmnieditor/amkkn-auth/issues/new?'+new URLSearchParams({title:'tiktok:connect',body:'code: '+kod+'\n\nSubmitted from AMK KN AP-AI Office (admin confirmation).'});
-  el.innerHTML='<p><b>TikTok authorization received.</b></p><p>Last step: confirm the connection as an AMK KN admin. Our secure server finishes the connection and the dashboard will show the connected account.</p><p><a class="btn merah" id="sah" href="'+url+'" target="_blank" rel="noopener">Finish connecting</a></p><p><a class="btn garis kecil" href="/amkkn-auth/tiktok/">Go to dashboard</a></p><p class="k">Admin confirmation uses GitHub sign-in. The one-time code is removed automatically after use.</p>';
-  history.replaceState(null,'',location.pathname)}
+  history.replaceState(null,'',location.pathname);
+  if(Admin.ada()){
+    el.innerHTML='<p><b>TikTok authorization received.</b></p><p id="lang">Finishing the connection on our secure server…</p>';
+    Admin.minta('tiktok:connect','code: '+kod+'\n\nSubmitted from AMK KN AP-AI Office (admin device).',i=>{document.getElementById('lang').textContent='Finishing the connection on our secure server… ('+((i+1)*4)+'s)'})
+      .then(h=>{if(/^Connected/.test(h)){el.innerHTML='<p><b>'+h.replace(/[<>&]/g,'')+'</b></p><p>Opening your dashboard…</p>';setTimeout(()=>location.href='/amkkn-auth/tiktok/',1500)}
+                else el.innerHTML='<p>Connection failed: '+h.replace(/[<>&]/g,'')+'</p><p><a class="btn" href="/amkkn-auth/tiktok/connect/">Try again</a></p>'})
+      .catch(e=>{el.innerHTML='<p>Could not finish the connection ('+e.message+').</p><p><a class="btn" href="/amkkn-auth/tiktok/connect/">Try again</a></p>'});
+  } else {
+    const url=Admin.pautanIsu('tiktok:connect','code: '+kod+'\n\nSubmitted from AMK KN AP-AI Office (admin confirmation).');
+    el.innerHTML='<p><b>TikTok authorization received.</b></p><p>Last step: confirm the connection as an AMK KN admin. Our secure server finishes the connection and the dashboard will show the connected account.</p><p><a class="btn merah" href="'+url+'" target="_blank" rel="noopener">Finish connecting</a></p><p><a class="btn garis kecil" href="/amkkn-auth/tiktok/">Go to dashboard</a></p><p class="k">Admin confirmation uses GitHub sign-in. The one-time code is removed automatically after use.</p>';
+  }}
 else if(ralat){el.textContent='TikTok returned an error: '+ralat+' '+(q.get('error_description')||'')}
 </script></body></html>

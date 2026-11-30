@@ -7,16 +7,27 @@
 <p class="k">Posters below were approved by our leader. Send one to the connected account's TikTok inbox as a draft, then open the TikTok app notification to edit and post it yourself.</p>
 <div id="senarai"><p class="k">Loading…</p></div>
 <nav><a href="/amkkn-auth/">Home</a><a href="/amkkn-auth/tiktok/connect/">Connect TikTok</a><a href="/amkkn-auth/terms/">Terms of Service</a><a href="/amkkn-auth/privacy/">Privacy Policy</a></nav></main>
+<script src="/amkkn-auth/tiktok/admin.js"></script>
 <script>
-const GH='https://github.com/ihsanmnieditor/amkkn-auth/issues/new',esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const isu=(t,b)=>GH+'?'+new URLSearchParams({title:t,body:b||'Requested from AMK KN AP-AI Office dashboard.'});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LBL={SEND_TO_USER_INBOX:['ok','In your TikTok inbox'],PUBLISH_COMPLETE:['ok','Posted'],FAILED:['gagal','Failed'],PROCESSING_DOWNLOAD:['tunggu','Sending…'],PROCESSING_UPLOAD:['tunggu','Sending…']};
-async function muat(){const nc='?t='+Date.now();
-  try{const s=await (await fetch('/amkkn-auth/data/status.json'+nc)).json();const a=document.getElementById('akaun');
-    a.innerHTML=s.connected?'<div class="akaun">'+(s.avatar_url?'<img src="'+esc(s.avatar_url)+'" alt="">':'')+'<div><div class="k">Connected TikTok account</div><b>Connected as '+esc(s.display_name)+'</b></div></div><p style="margin-top:12px"><a class="btn garis kecil" href="'+isu('tiktok:disconnect')+'" target="_blank" rel="noopener">Disconnect</a></p>'
+const BUKA_TT='<p style="margin-top:10px"><a class="btn merah kecil" href="https://www.tiktok.com/" rel="noopener">Open TikTok</a></p><p class="k" style="margin-top:6px">In the TikTok app, tap the inbox notification, then edit the caption and post.</p>';
+let sibuk=null;
+function butang(label,tajuk,kelas){return Admin.ada()?'<button class="btn '+kelas+'" data-minta="'+esc(tajuk)+'">'+label+'</button>':'<a class="btn '+kelas+'" href="'+Admin.pautanIsu(tajuk)+'" target="_blank" rel="noopener">'+label+'</a>'}
+async function muat(){if(sibuk)return;
+  try{const s=await Admin.json('data/status.json');const a=document.getElementById('akaun');
+    a.innerHTML=s.connected?'<div class="akaun">'+(s.avatar_url?'<img src="'+esc(s.avatar_url)+'" alt="">':'')+'<div><div class="k">Connected TikTok account</div><b>Connected as '+esc(s.display_name)+'</b></div></div><p style="margin-top:12px">'+butang('Disconnect','tiktok:disconnect','garis kecil')+'</p>'
       :'<p><b>No TikTok account connected.</b></p><p><a class="btn" href="/amkkn-auth/tiktok/connect/">Connect TikTok</a></p>'}catch(e){}
-  try{const L=await (await fetch('/amkkn-auth/antrian/index.json'+nc)).json();const el=document.getElementById('senarai');
-    el.innerHTML=L.length?L.map(p=>{const [k,t]=LBL[p.status]||['','Ready'];return '<div class="kad post"><img src="/amkkn-auth/antrian/'+esc(p.id)+'/'+esc(p.gambar||'poster.jpg')+'" alt=""><div><b>'+esc(p.tajuk)+'</b><div class="kapsyen">'+esc(p.kapsyen)+'</div><span class="lencana '+k+'">'+t+'</span> '+
-      (p.status==='PUBLISH_COMPLETE'?'<p class="k" style="margin-top:8px">Posted to TikTok ('+esc(p.privasi||'')+'). It may take a few minutes to appear on the profile.</p>':p.status==='SEND_TO_USER_INBOX'?'<p class="k" style="margin-top:8px">Open TikTok, tap the inbox notification, then edit and post.</p>':'<p style="margin-top:10px"><a class="btn merah kecil" href="'+isu('tiktok:send '+p.id)+'" target="_blank" rel="noopener">Send to TikTok inbox</a></p>')+'</div></div>'}).join(''):'<p class="k">No approved posters yet.</p>'}catch(e){}}
+  try{const L=await Admin.json('antrian/index.json');const el=document.getElementById('senarai');
+    el.innerHTML=L.length?L.map(p=>{const [k,t]=LBL[p.status]||['','Ready'];return '<div class="kad post" id="p-'+esc(p.id)+'"><img src="/amkkn-auth/antrian/'+esc(p.id)+'/'+esc(p.gambar||'poster.jpg')+'" alt=""><div><b>'+esc(p.tajuk)+'</b><div class="kapsyen">'+esc(p.kapsyen)+'</div><span class="lencana '+k+'">'+t+'</span> '+
+      (p.status==='PUBLISH_COMPLETE'?'<p class="k" style="margin-top:8px">Posted to TikTok. It may take a few minutes to appear on the profile.</p>':p.status==='SEND_TO_USER_INBOX'?BUKA_TT:'<p style="margin-top:10px">'+butang('Send to TikTok inbox','tiktok:send '+p.id,'merah kecil')+'</p>')+'</div></div>'}).join(''):'<p class="k">No approved posters yet.</p>'}catch(e){}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-minta]');if(!b||sibuk)return;
+  const tajuk=b.dataset.minta;if(tajuk==='tiktok:disconnect'&&!confirm('Disconnect this TikTok account?'))return;
+  sibuk=tajuk;b.disabled=true;const asal=b.textContent;b.textContent=tajuk.startsWith('tiktok:send')?'Sending to TikTok…':'Working…';
+  const kad=b.closest('.post');const lenc=kad&&kad.querySelector('.lencana');if(lenc){lenc.className='lencana tunggu';lenc.textContent='Sending…'}
+  try{const hasil=await Admin.minta(tajuk);sibuk=null;
+    if(/FAILED|Failed|Invalid/.test(hasil)){alert('Request failed: '+hasil)}
+    await muat()}
+  catch(err){sibuk=null;b.disabled=false;b.textContent=asal;alert('Could not complete the request ('+err.message+'). Please try again.')}});
 muat();setInterval(muat,10000);
 </script></body></html>

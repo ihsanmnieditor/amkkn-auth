@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Admin device | AMK KN AP-AI Office</title><link rel="icon" href="/amkkn-auth/ikon.png">
+<link rel="stylesheet" href="/amkkn-auth/gaya.css"><link rel="stylesheet" href="/amkkn-auth/tiktok/tt.css"></head><body><main>
+<header><img src="/amkkn-auth/ikon.png" alt="AMK Kuala Nerus logo"><h1>Admin device</h1></header>
+<div class="kad"><p id="st" class="k">Checking…</p>
+<p class="k">Paste the admin's GitHub fine-grained token (repository <b>amkkn-auth</b> only, permission <b>Issues: Read and write</b>). It is stored only in this browser on this device.</p>
+<p><input id="t" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg);font:1rem system-ui"></p>
+<p><button class="btn merah" id="s">Save on this device</button> <button class="btn garis kecil" id="b">Remove</button></p></div>
+<nav><a href="/amkkn-auth/tiktok/">TikTok dashboard</a></nav></main>
+<script src="/amkkn-auth/tiktok/admin.js"></script>
+<script>
+const st=document.getElementById('st');
+async function semak(){if(!Admin.ada()){st.textContent='No admin token on this device.';return}
+  try{const u=await Admin.gh('https://api.github.com/user');st.textContent=u.login==='ihsanmnieditor'?'Ready: this device sends requests as '+u.login+'.':'Token belongs to '+u.login+', not the repository owner. Requests will be ignored.'}
+  catch(e){st.textContent='Token not working ('+e.message+').'}}
+document.getElementById('s').onclick=()=>{const v=document.getElementById('t').value.trim();if(v){Admin.simpan(v);document.getElementById('t').value='';semak()}};
+document.getElementById('b').onclick=()=>{Admin.simpan('');semak()};
+semak();
+</script></body></html>
