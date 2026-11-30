@@ -4,6 +4,7 @@
  "gambar": "poster.jpg",
  "diluluskan_pada": "2026-11-30T10:08:23.889Z",
  "hantar": false,
- "status": null,
- "ralat": null
+ "status": "SEND_TO_USER_INBOX",
+ "ralat": null,
+ "dihantar_pada": "2026-11-30T10:51:34Z"
 }
