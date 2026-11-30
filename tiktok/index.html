@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>TikTok dashboard | AMK KN AP-AI Office</title><link rel="icon" href="/amkkn-auth/ikon.png">
+<link rel="stylesheet" href="/amkkn-auth/gaya.css"><link rel="stylesheet" href="/amkkn-auth/tiktok/tt.css"></head><body><main>
+<header><img src="/amkkn-auth/ikon.png" alt="AMK Kuala Nerus logo"><h1>TikTok dashboard</h1></header>
+<div class="kad" id="akaun"><p class="k">Loading account…</p></div>
+<h2>Approved posters</h2>
+<p class="k">Posters below were approved by our leader. Send one to the connected account's TikTok inbox as a draft, then open the TikTok app notification to edit and post it yourself.</p>
+<div id="senarai"><p class="k">Loading…</p></div>
+<nav><a href="/amkkn-auth/">Home</a><a href="/amkkn-auth/tiktok/connect/">Connect TikTok</a><a href="/amkkn-auth/terms/">Terms of Service</a><a href="/amkkn-auth/privacy/">Privacy Policy</a></nav></main>
+<script>
+const GH='https://github.com/ihsanmnieditor/amkkn-auth/issues/new',esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isu=(t,b)=>GH+'?'+new URLSearchParams({title:t,body:b||'Requested from AMK KN AP-AI Office dashboard.'});
+const LBL={SEND_TO_USER_INBOX:['ok','In your TikTok inbox'],PUBLISH_COMPLETE:['ok','Done'],FAILED:['gagal','Failed'],PROCESSING_DOWNLOAD:['tunggu','Sending…'],PROCESSING_UPLOAD:['tunggu','Sending…']};
+async function muat(){const nc='?t='+Date.now();
+  try{const s=await (await fetch('/amkkn-auth/data/status.json'+nc)).json();const a=document.getElementById('akaun');
+    a.innerHTML=s.connected?'<div class="akaun">'+(s.avatar_url?'<img src="'+esc(s.avatar_url)+'" alt="">':'')+'<div><div class="k">Connected TikTok account</div><b>Connected as '+esc(s.display_name)+'</b></div></div><p style="margin-top:12px"><a class="btn garis kecil" href="'+isu('tiktok:disconnect')+'" target="_blank" rel="noopener">Disconnect</a></p>'
+      :'<p><b>No TikTok account connected.</b></p><p><a class="btn" href="/amkkn-auth/tiktok/connect/">Connect TikTok</a></p>'}catch(e){}
+  try{const L=await (await fetch('/amkkn-auth/antrian/index.json'+nc)).json();const el=document.getElementById('senarai');
+    el.innerHTML=L.length?L.map(p=>{const [k,t]=LBL[p.status]||['','Ready'];return '<div class="kad post"><img src="/amkkn-auth/antrian/'+esc(p.id)+'/'+esc(p.gambar||'poster.jpg')+'" alt=""><div><b>'+esc(p.tajuk)+'</b><div class="kapsyen">'+esc(p.kapsyen)+'</div><span class="lencana '+k+'">'+t+'</span> '+
+      (p.status==='SEND_TO_USER_INBOX'?'<p class="k" style="margin-top:8px">Open TikTok, tap the inbox notification, then edit and post.</p>':'<p style="margin-top:10px"><a class="btn merah kecil" href="'+isu('tiktok:send '+p.id)+'" target="_blank" rel="noopener">Send to TikTok inbox</a></p>')+'</div></div>'}).join(''):'<p class="k">No approved posters yet.</p>'}catch(e){}}
+muat();setInterval(muat,10000);
+</script></body></html>

@@ -1,0 +1,74 @@
+name: TikTok backend
+# Backend AMK KN AP-AI Office: tukar kod OAuth, hantar draf ke Inbox TikTok, putus sambungan.
+# Dicetuskan oleh: isu baharu daripada admin (butang di laman web), push antrian/ (auto selepas Ketua lulus), atau manual.
+on:
+  issues:
+    types: [opened]
+  push:
+    branches: [main]
+    paths: ['antrian/**']
+  workflow_dispatch:
+    inputs:
+      perintah: {description: 'send-pending | index', default: send-pending}
+permissions:
+  contents: write
+  issues: write
+concurrency: {group: tiktok, cancel-in-progress: false}
+jobs:
+  backend:
+    if: >-
+      github.event_name != 'issues' ||
+      (startsWith(github.event.issue.title, 'tiktok:') && github.event.issue.user.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    env:
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      GH_TOKEN: ${{ github.token }}
+      TAJUK: ${{ github.event.issue.title }}
+      BADAN: ${{ github.event.issue.body }}
+      NOMBOR: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kendalikan isu (kod dibuang dari isu serta-merta)
+        if: github.event_name == 'issues'
+        run: |
+          python3 - <<'PY'
+          import os, re
+          t = os.environ['TAJUK'].strip(); b = os.environ.get('BADAN') or ''
+          cmd = ''
+          if t == 'tiktok:connect':
+              m = re.search(r'code:\s*(\S+)', b)
+              if m: open('/tmp/kod.txt', 'w').write(m.group(1)); cmd = 'connect'
+          elif t.startswith('tiktok:send '):
+              pid = t.split(' ', 1)[1].strip()
+              if re.fullmatch(r'[a-z0-9-]{3,80}', pid): cmd = 'send ' + pid
+          elif t == 'tiktok:disconnect':
+              cmd = 'disconnect'
+          open(os.environ['GITHUB_ENV'], 'a').write(f'PERINTAH={cmd}\n')
+          PY
+          gh issue edit "$NOMBOR" --body "Request received by AMK KN AP-AI Office backend. (Authorization code removed.)"
+      - name: Jalankan backend
+        id: run
+        run: |
+          set -o pipefail
+          if [ "${{ github.event_name }}" = "issues" ]; then CMD="$PERINTAH";
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then CMD="${{ inputs.perintah }}";
+          else CMD="send-pending"; fi
+          [ -z "$CMD" ] && { echo "HASIL=Invalid request" >> "$GITHUB_ENV"; exit 1; }
+          if [ "$CMD" = "connect" ]; then ARG=/tmp/kod.txt; CMD=connect; else ARG=""; fi
+          python3 .github/scripts/tiktok_backend.py $CMD $ARG 2>&1 | tee /tmp/out.txt
+          echo "HASIL=$(tail -1 /tmp/out.txt)" >> "$GITHUB_ENV"
+          rm -f /tmp/kod.txt
+      - name: Simpan status
+        if: always()
+        run: |
+          git config user.name "amkkn-backend"; git config user.email "actions@users.noreply.github.com"
+          git add data antrian 2>/dev/null || true
+          git diff --cached --quiet || { git commit -m "Kemas kini status TikTok"; git push; }
+      - name: Balas & tutup isu
+        if: always() && github.event_name == 'issues'
+        run: |
+          gh issue comment "$NOMBOR" --body "${HASIL:-Failed}"
+          gh issue close "$NOMBOR"

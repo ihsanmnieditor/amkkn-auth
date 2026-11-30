@@ -1,0 +1,8 @@
+.btn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#000;border:0;border-radius:10px;padding:13px 20px;font:700 1rem system-ui;cursor:pointer;text-decoration:none}
+.btn.merah{background:#fe2c55;color:#fff}.btn.kecil{padding:9px 14px;font-size:.9rem}.btn.garis{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.kad{border:1px solid var(--line);border-radius:14px;padding:18px;margin:18px 0}ul.s li{margin:4px 0}
+.akaun{display:flex;align-items:center;gap:14px}.akaun img{width:56px;height:56px;border-radius:50%;background:#222}
+.post{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:start}.post img{width:110px;border-radius:10px}
+.lencana{display:inline-block;font-size:.8rem;font-weight:700;border-radius:99px;padding:3px 10px;background:#333;color:#ddd}
+.lencana.ok{background:#14532d;color:#bbf7d0}.lencana.tunggu{background:#713f12;color:#fde68a}.lencana.gagal{background:#7f1d1d;color:#fecaca}
+.kapsyen{white-space:pre-wrap;font-size:.92rem;color:#cfd8e3;margin:6px 0 10px}

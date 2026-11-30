@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Backend TikTok AMK KN AP-AI Office (berjalan dalam GitHub Actions sahaja).
+
+Rahsia (GitHub Actions secrets, tidak pernah dicetak):
+  TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET  -> kunci app TikTok
+  TIKTOK_REFRESH_TOKEN                      -> disimpan/dikemas kini oleh skrip ini melalui `gh secret set`
+  GH_PAT                                    -> token GitHub (repo ini sahaja, Secrets: read & write) untuk kemas kini secret
+Perintah:
+  connect <fail-kod>   tukar kod OAuth -> token; simpan refresh token; tulis data/status.json (nama & avatar)
+  send <id>            hantar antrian/<id> ke Inbox TikTok (video.upload, draf foto)
+  send-pending         hantar semua item antrian yang `hantar: true` dan belum dihantar
+  disconnect           tarik balik akses (revoke) dan kosongkan status
+"""
+import json, os, subprocess, sys, time, urllib.request, urllib.parse, datetime
+
+API = 'https://open.tiktokapis.com'
+SITE = 'https://ihsanmnieditor.github.io/amkkn-auth'
+REDIRECT = f'{SITE}/tiktok/callback/'
+KEY = os.environ.get('TIKTOK_CLIENT_KEY', '')
+SECRET = os.environ.get('TIKTOK_CLIENT_SECRET', '')
+REPO = os.environ.get('GITHUB_REPOSITORY', 'ihsanmnieditor/amkkn-auth')
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+kini = lambda: datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def http(url, data=None, token=None, form=False):
+    h = {}
+    if token: h['Authorization'] = f'Bearer {token}'
+    body = None
+    if data is not None:
+        if form: body = urllib.parse.urlencode(data).encode(); h['Content-Type'] = 'application/x-www-form-urlencoded'
+        else: body = json.dumps(data).encode(); h['Content-Type'] = 'application/json; charset=UTF-8'
+    req = urllib.request.Request(url, data=body, headers=h, method='POST' if body is not None else 'GET')
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r: return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        try: return json.loads(e.read().decode())
+        except Exception: return {'error': {'code': str(e.code)}}
+
+
+def simpan_secret(nama, nilai):
+    if not os.environ.get('GH_PAT'): sys.exit('GH_PAT tiada: tidak boleh simpan token.')
+    subprocess.run(['gh', 'secret', 'set', nama, '--repo', REPO, '--body', nilai], check=True,
+                   env={**os.environ, 'GH_TOKEN': os.environ['GH_PAT']}, stdout=subprocess.DEVNULL)
+
+
+def tulis(rel, d):
+    p = os.path.join(ROOT, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(d, open(p, 'w'), ensure_ascii=False, indent=1)
+
+
+def baca(rel, lalai=None):
+    try: return json.load(open(os.path.join(ROOT, rel)))
+    except Exception: return lalai
+
+
+def perlu_kunci():
+    if not KEY or not SECRET: sys.exit('TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET belum ditetapkan dalam GitHub secrets.')
+
+
+def token_akses():
+    perlu_kunci()
+    rt = os.environ.get('TIKTOK_REFRESH_TOKEN')
+    if not rt or rt == 'disconnected': sys.exit('Belum disambungkan: sila Connect TikTok dahulu.')
+    r = http(f'{API}/v2/oauth/token/', {'client_key': KEY, 'client_secret': SECRET, 'grant_type': 'refresh_token',
+                                         'refresh_token': rt}, form=True)
+    if 'access_token' not in r: sys.exit(f"Gagal perbaharui token: {(r.get('error') or r)}")
+    if r.get('refresh_token') and r['refresh_token'] != rt: simpan_secret('TIKTOK_REFRESH_TOKEN', r['refresh_token'])
+    return r['access_token']
+
+
+def connect(fail_kod):
+    perlu_kunci()
+    kod = open(fail_kod).read().strip()
+    r = http(f'{API}/v2/oauth/token/', {'client_key': KEY, 'client_secret': SECRET, 'code': kod,
+                                         'grant_type': 'authorization_code', 'redirect_uri': REDIRECT}, form=True)
+    if 'access_token' not in r: sys.exit(f"Gagal sambung: {r.get('error_description') or r.get('error') or 'ralat'}")
+    simpan_secret('TIKTOK_REFRESH_TOKEN', r['refresh_token'])
+    u = ((http(f'{API}/v2/user/info/?fields=open_id,display_name,avatar_url', token=r['access_token']).get('data') or {}).get('user') or {})
+    tulis('data/status.json', {'connected': True, 'display_name': u.get('display_name'), 'avatar_url': u.get('avatar_url'),
+                               'scope': r.get('scope'), 'connected_at': kini()})
+    print(f"Connected as {u.get('display_name')}")
+
+
+def send(pid, akses=None):
+    item = baca(f'antrian/{pid}/post.json')
+    if not item: sys.exit(f'Tiada item antrian {pid}')
+    if item.get('status') in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE'): print(f'{pid}: sudah dihantar'); return
+    akses = akses or token_akses()
+    gambar = f"{SITE}/antrian/{pid}/{item.get('gambar', 'poster.jpg')}"
+    badan = {'media_type': 'PHOTO', 'post_mode': 'MEDIA_UPLOAD',
+             'post_info': {'title': (item.get('tajuk') or '')[:90], 'description': (item.get('kapsyen') or '')[:4000]},
+             'source_info': {'source': 'PULL_FROM_URL', 'photo_cover_index': 0, 'photo_images': [gambar]}}
+    r = http(f'{API}/v2/post/publish/content/init/', badan, token=akses)
+    pub = (r.get('data') or {}).get('publish_id')
+    st = {'status': 'FAILED', 'fail_reason': (r.get('error') or {}).get('code')}
+    if pub:
+        for _ in range(20):
+            st = (http(f'{API}/v2/post/publish/status/fetch/', {'publish_id': pub}, token=akses).get('data') or {})
+            if st.get('status') in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE', 'FAILED'): break
+            time.sleep(3)
+    item.update(status=st.get('status'), ralat=st.get('fail_reason'), dihantar_pada=kini())
+    tulis(f'antrian/{pid}/post.json', item); indeks()
+    print(f"{pid}: {st.get('status')}")
+    if st.get('status') == 'FAILED': sys.exit(1)
+
+
+def send_pending():
+    akses = None
+    for pid in sorted(os.listdir(os.path.join(ROOT, 'antrian'))):
+        it = baca(f'antrian/{pid}/post.json')
+        if it and it.get('hantar') and not it.get('status'):
+            akses = akses or token_akses(); send(pid, akses)
+    indeks()
+
+
+def indeks():
+    out = []
+    d = os.path.join(ROOT, 'antrian')
+    for pid in sorted(os.listdir(d), reverse=True):
+        it = baca(f'antrian/{pid}/post.json')
+        if it: out.append({'id': pid, **{k: it.get(k) for k in ('tajuk', 'kapsyen', 'gambar', 'status', 'dihantar_pada', 'diluluskan_pada')}})
+    tulis('antrian/index.json', out)
+
+
+def disconnect():
+    rt = os.environ.get('TIKTOK_REFRESH_TOKEN')
+    if rt and rt != 'disconnected':
+        try:
+            akses = token_akses()
+            http(f'{API}/v2/oauth/revoke/', {'client_key': KEY, 'client_secret': SECRET, 'token': akses}, form=True)
+        except SystemExit: pass
+        simpan_secret('TIKTOK_REFRESH_TOKEN', 'disconnected')
+    tulis('data/status.json', {'connected': False, 'disconnected_at': kini()})
+    print('Disconnected')
+
+
+if __name__ == '__main__':
+    c = sys.argv[1]
+    {'connect': lambda: connect(sys.argv[2]), 'send': lambda: send(sys.argv[2]), 'send-pending': send_pending,
+     'disconnect': disconnect, 'index': indeks}[c]()
