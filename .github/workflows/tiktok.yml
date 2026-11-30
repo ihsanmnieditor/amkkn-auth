@@ -44,11 +44,16 @@ jobs:
           elif t.startswith('tiktok:send '):
               pid = t.split(' ', 1)[1].strip()
               if re.fullmatch(r'[a-z0-9-]{3,80}', pid): cmd = 'send ' + pid
+          elif t.startswith('tiktok:publish '):
+              pid = t.split(' ', 1)[1].strip(); import json
+              m = re.search(r'```json\s*(\{.*?\})\s*```', b, re.S)
+              if re.fullmatch(r'[a-z0-9-]{3,80}', pid) and m:
+                  o = json.loads(m.group(1)); json.dump(o, open('/tmp/pilihan.json', 'w')); cmd = 'publish ' + pid + ' /tmp/pilihan.json'
           elif t == 'tiktok:disconnect':
               cmd = 'disconnect'
           open(os.environ['GITHUB_ENV'], 'a').write(f'PERINTAH={cmd}\n')
           PY
-          gh issue edit "$NOMBOR" --body "Request received by AMK KN AP-AI Office backend. (Authorization code removed.)"
+          if [ "$TAJUK" = "tiktok:connect" ]; then gh issue edit "$NOMBOR" --body "Request received by AMK KN AP-AI Office backend. (Authorization code removed.)"; fi
       - name: Jalankan backend
         id: run
         run: |
@@ -60,7 +65,7 @@ jobs:
           if [ "$CMD" = "connect" ]; then ARG=/tmp/kod.txt; CMD=connect; else ARG=""; fi
           python3 .github/scripts/tiktok_backend.py $CMD $ARG 2>&1 | tee /tmp/out.txt
           echo "HASIL=$(tail -1 /tmp/out.txt)" >> "$GITHUB_ENV"
-          rm -f /tmp/kod.txt
+          rm -f /tmp/kod.txt /tmp/pilihan.json
       - name: Simpan status
         if: always()
         run: |

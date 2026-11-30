@@ -8,6 +8,8 @@ Rahsia (GitHub Actions secrets, tidak pernah dicetak):
 Perintah:
   connect <fail-kod>   tukar kod OAuth -> token; simpan refresh token; tulis data/status.json (nama & avatar)
   send <id>            hantar antrian/<id> ke Inbox TikTok (video.upload, draf foto)
+  publish <id> <pilihan.json>  Direct Post (video.publish) dengan pilihan yang admin tetapkan di skrin Post to TikTok
+  creator              kemas kini data/creator.json (creator_info)
   send-pending         hantar semua item antrian yang `hantar: true` dan belum dihantar
   disconnect           tarik balik akses (revoke) dan kosongkan status
 """
@@ -69,6 +71,14 @@ def token_akses():
     return r['access_token']
 
 
+def creator(akses=None):
+    akses = akses or token_akses()
+    c = http(f'{API}/v2/post/publish/creator_info/query/', {}, token=akses).get('data') or {}
+    if c: tulis('data/creator.json', {k: c.get(k) for k in ('creator_avatar_url', 'creator_username', 'creator_nickname',
+        'privacy_level_options', 'comment_disabled', 'duet_disabled', 'stitch_disabled', 'max_video_post_duration_sec')} | {'dikemas': kini()})
+    return c
+
+
 def connect(fail_kod):
     perlu_kunci()
     kod = open(fail_kod).read().strip()
@@ -79,6 +89,7 @@ def connect(fail_kod):
     u = ((http(f'{API}/v2/user/info/?fields=open_id,display_name,avatar_url', token=r['access_token']).get('data') or {}).get('user') or {})
     tulis('data/status.json', {'connected': True, 'display_name': u.get('display_name'), 'avatar_url': u.get('avatar_url'),
                                'scope': r.get('scope'), 'connected_at': kini()})
+    if 'video.publish' in (r.get('scope') or ''): creator(r['access_token'])
     print(f"Connected as {u.get('display_name')}")
 
 
@@ -105,6 +116,33 @@ def send(pid, akses=None):
     if st.get('status') == 'FAILED': sys.exit(1)
 
 
+def publish(pid, fail_pilihan):
+    item = baca(f'antrian/{pid}/post.json')
+    if not item: sys.exit(f'Tiada item antrian {pid}')
+    o = json.load(open(fail_pilihan))
+    akses = token_akses(); c = creator(akses)
+    pilihan = c.get('privacy_level_options') or []
+    if o.get('privacy') not in pilihan: sys.exit('Privacy level not allowed for this account. Choose again on the dashboard.')
+    if o.get('branded') and o['privacy'] == 'SELF_ONLY': sys.exit('Branded content cannot be private.')
+    gambar = f"{SITE}/antrian/{pid}/{item.get('gambar', 'poster.jpg')}"
+    info = {'title': (o.get('title') or item.get('tajuk') or '')[:90], 'description': (o.get('caption') or item.get('kapsyen') or '')[:4000],
+            'privacy_level': o['privacy'], 'disable_comment': not o.get('comment', False) or bool(c.get('comment_disabled')),
+            'auto_add_music': True, 'brand_content_toggle': bool(o.get('branded')), 'brand_organic_toggle': bool(o.get('your_brand'))}
+    r = http(f'{API}/v2/post/publish/content/init/', {'media_type': 'PHOTO', 'post_mode': 'DIRECT_POST', 'post_info': info,
+             'source_info': {'source': 'PULL_FROM_URL', 'photo_cover_index': 0, 'photo_images': [gambar]}}, token=akses)
+    pub = (r.get('data') or {}).get('publish_id')
+    st = {'status': 'FAILED', 'fail_reason': (r.get('error') or {}).get('code')}
+    if pub:
+        for _ in range(20):
+            st = (http(f'{API}/v2/post/publish/status/fetch/', {'publish_id': pub}, token=akses).get('data') or {})
+            if st.get('status') in ('PUBLISH_COMPLETE', 'FAILED'): break
+            time.sleep(3)
+    item.update(status=st.get('status'), ralat=st.get('fail_reason'), dihantar_pada=kini(), mod='direct', privasi=o['privacy'])
+    tulis(f'antrian/{pid}/post.json', item); indeks()
+    print(f"{pid}: {st.get('status')}")
+    if st.get('status') == 'FAILED': sys.exit(1)
+
+
 def send_pending():
     akses = None
     for pid in sorted(os.listdir(os.path.join(ROOT, 'antrian'))):
@@ -119,7 +157,7 @@ def indeks():
     d = os.path.join(ROOT, 'antrian')
     for pid in sorted(os.listdir(d), reverse=True):
         it = baca(f'antrian/{pid}/post.json')
-        if it: out.append({'id': pid, **{k: it.get(k) for k in ('tajuk', 'kapsyen', 'gambar', 'status', 'dihantar_pada', 'diluluskan_pada')}})
+        if it: out.append({'id': pid, **{k: it.get(k) for k in ('tajuk', 'kapsyen', 'gambar', 'status', 'dihantar_pada', 'diluluskan_pada', 'mod', 'privasi')}})
     tulis('antrian/index.json', out)
 
 
@@ -131,11 +169,12 @@ def disconnect():
             http(f'{API}/v2/oauth/revoke/', {'client_key': KEY, 'client_secret': SECRET, 'token': akses}, form=True)
         except SystemExit: pass
         simpan_secret('TIKTOK_REFRESH_TOKEN', 'disconnected')
-    tulis('data/status.json', {'connected': False, 'disconnected_at': kini()})
+    tulis('data/status.json', {'connected': False, 'disconnected_at': kini()}); tulis('data/creator.json', {})
     print('Disconnected')
 
 
 if __name__ == '__main__':
     c = sys.argv[1]
     {'connect': lambda: connect(sys.argv[2]), 'send': lambda: send(sys.argv[2]), 'send-pending': send_pending,
+     'publish': lambda: publish(sys.argv[2], sys.argv[3]), 'creator': creator,
      'disconnect': disconnect, 'index': indeks}[c]()
