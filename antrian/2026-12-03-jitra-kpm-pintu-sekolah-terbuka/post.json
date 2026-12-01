@@ -4,8 +4,9 @@
  "gambar": "poster.jpg",
  "diluluskan_pada": "2026-12-01T03:43:45.529Z",
  "hantar": true,
- "status": "FAILED",
- "ralat": "photo_pull_failed",
- "dihantar_pada": "2026-12-01T04:32:19Z",
- "minta_semula": "2026-12-01T04:36:00Z"
+ "status": "SEND_TO_USER_INBOX",
+ "ralat": null,
+ "dihantar_pada": "2026-12-01T04:33:08Z",
+ "minta_semula": "2026-12-01T04:36:00Z",
+ "cuba_semula": true
 }
