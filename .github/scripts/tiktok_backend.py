@@ -93,12 +93,26 @@ def connect(fail_kod):
     print(f"Connected as {u.get('display_name')}")
 
 
+def tunggu_gambar(url, had=300):
+    import urllib.request
+    mula = time.time()
+    while time.time() - mula < had:
+        try:
+            req = urllib.request.Request(url, method='HEAD')
+            with urllib.request.urlopen(req, timeout=20) as r:
+                if r.status == 200: time.sleep(10); return True
+        except Exception: pass
+        time.sleep(15)
+    return False
+
+
 def send(pid, akses=None):
     item = baca(f'antrian/{pid}/post.json')
     if not item: sys.exit(f'Tiada item antrian {pid}')
     if item.get('status') in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE'): print(f'{pid}: sudah dihantar'); return
     akses = akses or token_akses()
     gambar = f"{SITE}/antrian/{pid}/{item.get('gambar', 'poster.jpg')}"
+    tunggu_gambar(gambar)  # GitHub Pages perlu ~1-2 minit untuk siarkan gambar baharu; elak photo_pull_failed
     badan = {'media_type': 'PHOTO', 'post_mode': 'MEDIA_UPLOAD',
              'post_info': {'title': (item.get('tajuk') or '')[:90], 'description': (item.get('kapsyen') or '')[:4000]},
              'source_info': {'source': 'PULL_FROM_URL', 'photo_cover_index': 0, 'photo_images': [gambar]}}
@@ -147,7 +161,8 @@ def send_pending():
     akses = None
     for pid in sorted(os.listdir(os.path.join(ROOT, 'antrian'))):
         it = baca(f'antrian/{pid}/post.json')
-        if it and it.get('hantar') and not it.get('status'):
+        if it and it.get('hantar') and (not it.get('status') or (it.get('status') == 'FAILED' and it.get('ralat') == 'photo_pull_failed' and not it.get('cuba_semula'))):
+            if it.get('status') == 'FAILED': it['cuba_semula'] = True; tulis(f'antrian/{pid}/post.json', it)
             akses = akses or token_akses(); send(pid, akses)
     indeks()
 
