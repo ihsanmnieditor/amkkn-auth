@@ -161,7 +161,7 @@ def send_pending():
     akses = None
     for pid in sorted(os.listdir(os.path.join(ROOT, 'antrian'))):
         it = baca(f'antrian/{pid}/post.json')
-        if it and it.get('hantar') and (not it.get('status') or (it.get('status') == 'FAILED' and it.get('ralat') == 'photo_pull_failed' and not it.get('cuba_semula'))):
+        if it and it.get('hantar') and (not it.get('status') or (it.get('status') == 'FAILED' and it.get('ralat') in ('photo_pull_failed', 'app_version_check_failed') and not it.get('cuba_semula'))):
             if it.get('status') == 'FAILED': it['cuba_semula'] = True; tulis(f'antrian/{pid}/post.json', it)
             akses = akses or token_akses(); send(pid, akses)
     indeks()
