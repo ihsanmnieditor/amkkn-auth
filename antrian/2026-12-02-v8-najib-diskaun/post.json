@@ -5,6 +5,7 @@
  "video_url": "https://ihsanmnieditor.github.io/amkkn-auth/media/video/2026-12-02-v8-najib-diskaun.mp4",
  "diluluskan_pada": "2026-12-02T06:47:46.837Z",
  "hantar": true,
- "status": null,
- "ralat": null
+ "status": "SEND_TO_USER_INBOX",
+ "ralat": null,
+ "dihantar_pada": "2026-12-02T08:39:38Z"
 }
