@@ -4,7 +4,7 @@
  "gambar": "poster.jpg",
  "diluluskan_pada": "2026-12-01T03:47:08.648Z",
  "hantar": true,
- "status": "FAILED",
- "ralat": "app_version_check_failed",
- "dihantar_pada": "2026-12-02T00:03:34Z"
+ "status": null,
+ "ralat": null,
+ "ralat_lama": "app_version_check_failed (2026-12-02T00:03Z)"
 }
