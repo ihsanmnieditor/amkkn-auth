@@ -111,16 +111,20 @@ def send(pid, akses=None):
     if not item: sys.exit(f'Tiada item antrian {pid}')
     if item.get('status') in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE'): print(f'{pid}: sudah dihantar'); return
     akses = akses or token_akses()
-    gambar = f"{SITE}/antrian/{pid}/{item.get('gambar', 'poster.jpg')}"
-    tunggu_gambar(gambar)  # GitHub Pages perlu ~1-2 minit untuk siarkan gambar baharu; elak photo_pull_failed
-    badan = {'media_type': 'PHOTO', 'post_mode': 'MEDIA_UPLOAD',
-             'post_info': {'title': (item.get('tajuk') or '')[:90], 'description': (item.get('kapsyen') or '')[:4000]},
-             'source_info': {'source': 'PULL_FROM_URL', 'photo_cover_index': 0, 'photo_images': [gambar]}}
-    r = http(f'{API}/v2/post/publish/content/init/', badan, token=akses)
+    if item.get('video_url'):  # video penerangan Ketua: draf video ke inbox TikTok
+        tunggu_gambar(item['video_url'])
+        r = http(f'{API}/v2/post/publish/inbox/video/init/', {'source_info': {'source': 'PULL_FROM_URL', 'video_url': item['video_url']}}, token=akses)
+    else:
+        gambar = f"{SITE}/antrian/{pid}/{item.get('gambar') or 'poster.jpg'}"
+        tunggu_gambar(gambar)  # GitHub Pages perlu ~1-2 minit untuk siarkan gambar baharu; elak photo_pull_failed
+        badan = {'media_type': 'PHOTO', 'post_mode': 'MEDIA_UPLOAD',
+                 'post_info': {'title': (item.get('tajuk') or '')[:90], 'description': (item.get('kapsyen') or '')[:4000]},
+                 'source_info': {'source': 'PULL_FROM_URL', 'photo_cover_index': 0, 'photo_images': [gambar]}}
+        r = http(f'{API}/v2/post/publish/content/init/', badan, token=akses)
     pub = (r.get('data') or {}).get('publish_id')
     st = {'status': 'FAILED', 'fail_reason': (r.get('error') or {}).get('code')}
     if pub:
-        for _ in range(20):
+        for _ in range(60 if item.get('video_url') else 20):
             st = (http(f'{API}/v2/post/publish/status/fetch/', {'publish_id': pub}, token=akses).get('data') or {})
             if st.get('status') in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE', 'FAILED'): break
             time.sleep(3)
@@ -147,7 +151,7 @@ def publish(pid, fail_pilihan):
     pub = (r.get('data') or {}).get('publish_id')
     st = {'status': 'FAILED', 'fail_reason': (r.get('error') or {}).get('code')}
     if pub:
-        for _ in range(20):
+        for _ in range(60 if item.get('video_url') else 20):
             st = (http(f'{API}/v2/post/publish/status/fetch/', {'publish_id': pub}, token=akses).get('data') or {})
             if st.get('status') in ('PUBLISH_COMPLETE', 'FAILED'): break
             time.sleep(3)
