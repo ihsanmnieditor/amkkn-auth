@@ -1,1 +1,0 @@
-Ujian sambungan connector GitHub MCP. Fail ini dipadam semula selepas ujian.
