@@ -1,0 +1,58 @@
+name: Penjadual posting
+# Hafsah | Pengurus Posting: terbitkan post yang Ketua luluskan di Pejabat AI, ikut tarikh + slot (atau Post sekarang).
+# Dicetuskan: setiap 5 minit, sebaik jadual/** berubah (Pejabat AI melalui connector GitHub), atau manual.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  push:
+    branches: [main]
+    paths: ['jadual/**']
+  workflow_dispatch:
+    inputs:
+      dry_run: {description: 'Dry run (tiada post sebenar)', type: boolean, default: false}
+permissions:
+  contents: write
+  issues: write
+  pages: write
+concurrency: {group: penjadual-posting, cancel-in-progress: false}
+jobs:
+  terbit:
+    runs-on: ubuntu-latest
+    env:
+      META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+      META_IG_TOKEN: ${{ secrets.META_IG_TOKEN }}
+      META_THREADS_TOKEN: ${{ secrets.META_THREADS_TOKEN }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Terbitkan post yang tiba masanya
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then python3 .github/scripts/jadual_post.py --dry-run; exit 0; fi
+          python3 .github/scripts/jadual_post.py
+      - name: Simpan status
+        if: always() && inputs.dry_run != true
+        run: |
+          git config user.name "amkkn-penjadual"; git config user.email "actions@users.noreply.github.com"
+          git add jadual antrian 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -qm "Penjadual: kemas kini status posting"
+            for i in 1 2 3 4; do git push -q && break; git pull -q --rebase; done
+          fi
+      - name: Draf TikTok ke inbox
+        if: inputs.dry_run != true && hashFiles('jadual/**') != ''
+        run: |
+          [ -f /tmp/tiktok.txt ] || exit 0
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null 2>&1 || true
+          while read -r pid; do python3 .github/scripts/tiktok_backend.py send "$pid" || true; done < /tmp/tiktok.txt
+          git add antrian 2>/dev/null || true
+          if ! git diff --cached --quiet; then git commit -qm "Kemas kini status TikTok"; for i in 1 2 3 4; do git push -q && break; git pull -q --rebase; done; fi
+      - name: Peringatan kepada Ketua (X manual, draf TikTok, keputusan)
+        if: inputs.dry_run != true
+        run: |
+          [ -f /tmp/peringatan.md ] || exit 0
+          { echo "@${{ github.repository_owner }}"; echo; cat /tmp/peringatan.md; } > /tmp/badan.md
+          gh issue create --title "Peringatan posting $(TZ=Asia/Kuala_Lumpur date '+%d/%m %H:%M')" --body-file /tmp/badan.md
