@@ -52,15 +52,17 @@ def ambil_poster(t, d):
     if os.path.exists(f) or t.get('tanpa_poster'): return True
     path, tok = t.get('poster_fail'), os.environ.get('AITEAM_PAT')
     if not path or not tok: return False
-    url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(path)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
-    req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github.raw'})
-    try:
-        data = urllib.request.urlopen(req, timeout=60).read()
-        from PIL import Image
-        Image.open(io.BytesIO(data)).convert('RGB').save(f, 'JPEG', quality=92, optimize=True)
-        return True
-    except Exception as e:
-        print('poster gagal:', t.get('id'), str(e)[:200], file=sys.stderr); return False
+    for cuba in dict.fromkeys([path, os.path.dirname(path) + '/poster.png']):
+        url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(cuba)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
+        req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github.raw'})
+        try:
+            data = urllib.request.urlopen(req, timeout=60).read()
+            from PIL import Image
+            Image.open(io.BytesIO(data)).convert('RGB').save(f, 'JPEG', quality=92, optimize=True)
+            return True
+        except Exception as e:
+            print('poster gagal:', t.get('id'), cuba, str(e)[:200], file=sys.stderr)
+    return False
 
 
 def antri_tiktok(pid, t, d):
