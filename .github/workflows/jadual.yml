@@ -26,11 +26,13 @@ jobs:
       TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
       TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
       GH_PAT: ${{ secrets.GH_PAT }}
+      AITEAM_PAT: ${{ secrets.AITEAM_PAT }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - name: Terbitkan post yang tiba masanya
         run: |
+          python3 -c 'import PIL' 2>/dev/null || pip install -q pillow
           if [ "${{ inputs.dry_run }}" = "true" ]; then python3 .github/scripts/jadual_post.py --dry-run; exit 0; fi
           python3 .github/scripts/jadual_post.py
       - name: Simpan status

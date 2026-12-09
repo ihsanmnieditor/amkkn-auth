@@ -2,19 +2,21 @@
 """Penjadual posting AMK KN (GitHub Actions). Hafsah | Pengurus Posting ialah pemilik aliran ini.
 
 Pejabat AI menulis jadual/<id>/post.json bila Ketua tekan Luluskan / Post sekarang / tukar jadual
-(melalui connector GitHub). Sesi Claude meletak jadual/<id>/poster.jpg semasa hantar ke Bilik Fail.
+(melalui connector GitHub). Poster diambil dari repo peribadi aiteam.amkkn (poster_fail, poster_ref) pada masa
+posting sahaja (secret AITEAM_PAT, Contents: read), supaya poster belum lulus tidak masuk repo awam ini.
 Skrip ini berjalan setiap 5 minit (dan sebaik post.json berubah) dan menerbitkan post yang sudah tiba masanya:
   Facebook, Instagram, Threads  -> Graph API (secrets META_PAGE_TOKEN, META_IG_TOKEN, META_THREADS_TOKEN)
   TikTok                        -> draf ke inbox (antrian/<id>/, dihantar oleh tiktok_backend.py dalam job yang sama)
   X                             -> manual (peringatan melalui isu GitHub)
 
 post.json: {id, tajuk, platform[], masa_terbit (ISO UTC), sekarang, kapsyen, kapsyen_fb, thread[], komen_pertama,
-            topik_threads, tajuk_tiktok, kapsyen_tiktok, batal, status, hasil{}, pautan{}, diterbitkan_pada}
+            topik_threads, tajuk_tiktok, kapsyen_tiktok, poster_fail, poster_ref, tanpa_poster, batal, status,
+            hasil{}, pautan{}, diterbitkan_pada}
 status: null (menunggu) | BERJAYA | SEBAHAGIAN | GAGAL | TERLEPAS | DIBATAL
 
 Perintah: python3 jadual_post.py [--dry-run]   -> cetak JSON ringkasan; tulis peringatan ke /tmp/peringatan.md
 """
-import datetime, json, os, shutil, sys
+import datetime, io, json, os, shutil, sys, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meta_post as M  # noqa: E402
@@ -39,6 +41,26 @@ def tulis(p, d):
 
 def masa(s):
     return datetime.datetime.fromisoformat(s.replace('Z', '+00:00')) if s else None
+
+
+SUMBER = 'ihsanmnieditor/aiteam.amkkn'
+
+
+def ambil_poster(t, d):
+    """Pastikan jadual/<id>/poster.jpg wujud. Pulang True jika ada (atau post teks sahaja)."""
+    f = os.path.join(d, 'poster.jpg')
+    if os.path.exists(f) or t.get('tanpa_poster'): return True
+    path, tok = t.get('poster_fail'), os.environ.get('AITEAM_PAT')
+    if not path or not tok: return False
+    url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(path)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
+    req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github.raw'})
+    try:
+        data = urllib.request.urlopen(req, timeout=60).read()
+        from PIL import Image
+        Image.open(io.BytesIO(data)).convert('RGB').save(f, 'JPEG', quality=92, optimize=True)
+        return True
+    except Exception as e:
+        print('poster gagal:', t.get('id'), str(e)[:200], file=sys.stderr); return False
 
 
 def antri_tiktok(pid, t, d):
@@ -123,6 +145,11 @@ def main():
             t.update(status='TERLEPAS', dikemaskini=iso(now), nota='Terlepas jadual lebih 3 jam; Ketua tetapkan semula di Bilik Fail.')
             if not dry: tulis(f, t)
             ringkas.append({'id': pid, 'status': 'TERLEPAS'}); nota.append(f"## {t.get('tajuk', pid)}\n\nTERLEPAS jadual ({t.get('masa_terbit')}). Tetapkan semula di Bilik Fail."); continue
+        if not dry and not ambil_poster(t, d):
+            if not t.get('menunggu_poster'):
+                t['menunggu_poster'] = iso(now); tulis(f, t)
+                nota.append(f"## {t.get('tajuk', pid)}\n\nPoster belum dapat diambil (semak secret AITEAM_PAT atau fail {t.get('poster_fail')}). Post ditahan; dicuba setiap 5 minit sehingga 3 jam.")
+            continue
         hasil, pautan = terbit(t, d, dry)
         if dry: ringkas.append({'id': pid, **hasil}); continue
         meta = [p for p in ('facebook', 'instagram', 'threads') if p in (t.get('platform') or [])]
