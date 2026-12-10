@@ -45,11 +45,10 @@ jobs:
             for i in 1 2 3 4; do git push -q && break; git pull -q --rebase; done
           fi
       - name: Draf TikTok ke inbox
-        if: inputs.dry_run != true && hashFiles('jadual/**') != ''
+        if: inputs.dry_run != true && hashFiles('antrian/**') != ''
         run: |
-          [ -f /tmp/tiktok.txt ] || exit 0
           gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null 2>&1 || true
-          while read -r pid; do python3 .github/scripts/tiktok_backend.py send "$pid" || true; done < /tmp/tiktok.txt
+          python3 .github/scripts/tiktok_backend.py send-pending || echo "::warning::Hantar draf TikTok gagal, semak log job ini"
           git add antrian 2>/dev/null || true
           if ! git diff --cached --quiet; then git commit -qm "Kemas kini status TikTok"; for i in 1 2 3 4; do git push -q && break; git pull -q --rebase; done; fi
       - name: Peringatan kepada Ketua (X manual, draf TikTok, keputusan)

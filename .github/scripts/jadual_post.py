@@ -16,7 +16,7 @@ status: null (menunggu) | BERJAYA | SEBAHAGIAN | GAGAL | TERLEPAS | DIBATAL
 
 Perintah: python3 jadual_post.py [--dry-run]   -> cetak JSON ringkasan; tulis peringatan ke /tmp/peringatan.md
 """
-import datetime, io, json, os, shutil, sys, urllib.parse, urllib.request
+import datetime, io, json, os, shutil, subprocess, sys, time, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meta_post as M  # noqa: E402
@@ -44,6 +44,40 @@ def masa(s):
 
 
 SUMBER = 'ihsanmnieditor/aiteam.amkkn'
+
+
+SITE = 'https://ihsanmnieditor.github.io/amkkn-auth'
+
+
+def git(*a, check=True):
+    return subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True, check=check)
+
+
+def poster_awam(t, d):
+    """Commit poster.jpg ke repo awam ini (jadual/<id>/poster.jpg) dan tunggu GitHub Pages menyiarkannya.
+    Pulang (url, None) atau (None, ralat). Instagram & Threads perlukan URL imej awam ini."""
+    rel = os.path.relpath(os.path.join(d, 'poster.jpg'), ROOT).replace(os.sep, '/')
+    try:
+        git('add', rel)
+        if git('diff', '--cached', '--quiet', check=False).returncode != 0:
+            git('-c', 'user.name=amkkn-penjadual', '-c', 'user.email=actions@users.noreply.github.com',
+                'commit', '-qm', f"Penjadual: poster {t['id']}")
+            for _ in range(4):
+                if git('push', '-q', check=False).returncode == 0: break
+                git('pull', '-q', '--rebase', '--autostash', check=False)
+            else:
+                return None, 'poster gagal di-push ke GitHub (cuba semula dalam 5 minit)'
+    except Exception as e:
+        return None, f'git poster: {str(e)[:300]}'
+    url = f"{SITE}/{rel}"
+    mula = time.time()
+    while time.time() - mula < 360:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, method='HEAD'), timeout=20) as r:
+                if r.status == 200: return url, None
+        except Exception: pass
+        time.sleep(15)
+    return None, 'poster belum boleh diakses di GitHub Pages (lebih 6 minit)'
 
 
 def ambil_poster(t, d):
@@ -89,22 +123,25 @@ def terbit(t, d, dry):
     meta = [p for p in ('facebook', 'instagram', 'threads') if p in plat and p not in sudah]
     if dry:
         return {'dry_run': True, 'meta': meta, 'poster': bool(jpeg), 'tiktok': 'tiktok' in plat, 'x': 'x' in plat}, sudah
-    url_gambar = None
-    if 'facebook' in meta or (jpeg and any(p in meta for p in ('instagram', 'threads'))):
+    if 'facebook' in meta:
         try:
-            if 'facebook' in meta:
-                fb, url_gambar = M.post_facebook(t, jpeg); hasil['facebook'] = fb
-            elif jpeg:  # hos imej tanpa terbit untuk IG/Threads
-                r = M.panggil(f'{M.FB}/{M.PAGE_ID}/photos', {'published': 'false'}, {'source': ('poster.jpg', jpeg, 'image/jpeg')})
-                imgs = M.panggil(f"{M.FB}/{r['id']}?fields=images").get('images') or []
-                url_gambar = max(imgs, key=lambda i: i.get('width', 0))['source'] if imgs else None
+            fb, _ = M.post_facebook(t, jpeg); hasil['facebook'] = fb
         except Exception as e: hasil['facebook'] = {'ok': False, 'ralat': str(e)[:400]}
-    if 'instagram' in meta:
-        try: hasil['instagram'] = M.post_instagram(t, url_gambar)
-        except Exception as e: hasil['instagram'] = {'ok': False, 'ralat': str(e)[:400]}
-    if 'threads' in meta:
-        try: hasil['threads'] = M.post_threads(t, url_gambar)
-        except Exception as e: hasil['threads'] = {'ok': False, 'ralat': str(e)[:400]}
+    if any(p in meta for p in ('instagram', 'threads')):
+        if jpeg:
+            url_gambar, ralat = poster_awam(t, d)
+        else:
+            url_gambar, ralat = None, None
+        if ralat:
+            for p in ('instagram', 'threads'):
+                if p in meta: hasil[p] = {'ok': False, 'ralat': ralat}
+        else:
+            if 'instagram' in meta:
+                try: hasil['instagram'] = M.post_instagram(t, url_gambar)
+                except Exception as e: hasil['instagram'] = {'ok': False, 'ralat': str(e)[:400]}
+            if 'threads' in meta:
+                try: hasil['threads'] = M.post_threads(t, url_gambar)
+                except Exception as e: hasil['threads'] = {'ok': False, 'ralat': str(e)[:400]}
     if 'tiktok' in plat and not (hasil.get('tiktok') or {}).get('ok'):
         st = antri_tiktok(t['id'], t, d)
         hasil['tiktok'] = {'ok': st in ('antri', 'sudah'), 'manual': True, 'nota': 'draf ke inbox TikTok' if st != 'tiada_poster' else 'tiada poster.jpg'}
