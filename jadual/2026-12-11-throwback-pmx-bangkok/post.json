@@ -1,30 +1,63 @@
 {
-  "id": "2026-12-11-throwback-pmx-bangkok",
-  "tajuk": "Throwback PMX ke Bangkok (video)",
-  "platform": [
-    "instagram",
-    "facebook",
-    "tiktok",
-    "threads",
-    "x"
-  ],
-  "masa_terbit": "2026-12-11T01:53:00.000Z",
-  "sekarang": true,
-  "kapsyen": "Throwback PMX ke Bangkok. Rajin, bersemangat, tak kenal penat. 🔥\n\nBila pemimpin turun padang dengan tenaga macam ni, anak muda pun terasa nak bangkit dan berusaha sama. Sekmung rasa apa bila tengok semangat PMX?\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC)\nTag: @bus.becauseofyouishine\n\n#MalaysiaMADANI #KEADILAN #AMKReformasi #PMX #AnwarIbrahim #Terengganu",
-  "kapsyen_fb": "Throwback PMX ke Bangkok. Rajin, bersemangat, tak kenal penat. 🔥\n\nBila seorang Perdana Menteri turun padang dengan tenaga macam ni, anak muda pun terasa nak bangkit dan berusaha sama. Semangat itulah yang kita mahu dilihat dalam setiap langkah membina negara.\n\nSekmung rasa apa bila tengok semangat PMX? Kongsi di ruang komen.\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC)\n\n#MalaysiaMADANI #KEADILAN #AMKReformasi #PMX #AnwarIbrahim #Terengganu",
-  "thread": [
-    "Throwback PMX ke Bangkok. Rajin, bersemangat, inspirasi anak muda. 🔥\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC) @BUS_SONRAY\n\n#PMX #Terengganu"
-  ],
-  "komen_pertama": "Apa yang sekmung paling kagum dengan semangat PMX? Komen di bawah. 👇",
-  "topik_threads": "Terengganu",
-  "tajuk_tiktok": "Throwback PMX ke Bangkok: semangat tak pernah padam",
-  "kapsyen_tiktok": "Throwback PMX ke Bangkok. Rajin dan bersemangat, inspirasi anak muda. 🔥\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC)\nTag: @bus.becauseofyouishine\n\n#MalaysiaMADANI #KEADILAN #AMKReformasi #PMX #AnwarIbrahim #Terengganu",
-  "tanpa_poster": true,
-  "diluluskan_pada": "2026-12-11T01:53:15.942Z",
-  "batal": false,
-  "status": null,
-  "hasil": {},
-  "pautan": {},
-  "diterbitkan_pada": null,
-  "dikemaskini": "2026-12-11T01:53:40.561Z"
+ "id": "2026-12-11-throwback-pmx-bangkok",
+ "tajuk": "Throwback PMX ke Bangkok (video)",
+ "platform": [
+  "instagram",
+  "facebook",
+  "tiktok",
+  "threads",
+  "x"
+ ],
+ "masa_terbit": "2026-12-11T01:53:00.000Z",
+ "sekarang": true,
+ "kapsyen": "Throwback PMX ke Bangkok. Rajin, bersemangat, tak kenal penat. 🔥\n\nBila pemimpin turun padang dengan tenaga macam ni, anak muda pun terasa nak bangkit dan berusaha sama. Sekmung rasa apa bila tengok semangat PMX?\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC)\nTag: @bus.becauseofyouishine\n\n#MalaysiaMADANI #KEADILAN #AMKReformasi #PMX #AnwarIbrahim #Terengganu",
+ "kapsyen_fb": "Throwback PMX ke Bangkok. Rajin, bersemangat, tak kenal penat. 🔥\n\nBila seorang Perdana Menteri turun padang dengan tenaga macam ni, anak muda pun terasa nak bangkit dan berusaha sama. Semangat itulah yang kita mahu dilihat dalam setiap langkah membina negara.\n\nSekmung rasa apa bila tengok semangat PMX? Kongsi di ruang komen.\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC)\n\n#MalaysiaMADANI #KEADILAN #AMKReformasi #PMX #AnwarIbrahim #Terengganu",
+ "thread": [
+  "Throwback PMX ke Bangkok. Rajin, bersemangat, inspirasi anak muda. 🔥\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC) @BUS_SONRAY\n\n#PMX #Terengganu"
+ ],
+ "komen_pertama": "Apa yang sekmung paling kagum dengan semangat PMX? Komen di bawah. 👇",
+ "topik_threads": "Terengganu",
+ "tajuk_tiktok": "Throwback PMX ke Bangkok: semangat tak pernah padam",
+ "kapsyen_tiktok": "Throwback PMX ke Bangkok. Rajin dan bersemangat, inspirasi anak muda. 🔥\n\nMuzik: BUS – Boss in the Building (SONRAY MUSIC)\nTag: @bus.becauseofyouishine\n\n#MalaysiaMADANI #KEADILAN #AMKReformasi #PMX #AnwarIbrahim #Terengganu",
+ "tanpa_poster": true,
+ "diluluskan_pada": "2026-12-11T01:53:15.942Z",
+ "batal": false,
+ "status": "SEBAHAGIAN",
+ "hasil": {
+  "facebook": {
+   "ok": true,
+   "id": "987857224408106_122136704115273085",
+   "url": "https://www.facebook.com/987857224408106_122136704115273085",
+   "komen": {
+    "ok": true,
+    "id": "122136704115273085_1858380572070569",
+    "cubaan": 1
+   }
+  },
+  "instagram": {
+   "ok": false,
+   "ralat": "Instagram perlukan poster (tiada imej)"
+  },
+  "threads": {
+   "ok": true,
+   "id": "18488608939117968",
+   "url": "https://www.threads.com/@amkkualanerus/post/DgymFGOjmMG"
+  },
+  "tiktok": {
+   "ok": false,
+   "manual": true,
+   "nota": "tiada poster.jpg"
+  },
+  "x": {
+   "ok": false,
+   "manual": true,
+   "nota": "X: post manual"
+  }
+ },
+ "pautan": {
+  "facebook": "https://www.facebook.com/987857224408106_122136704115273085",
+  "threads": "https://www.threads.com/@amkkualanerus/post/DgymFGOjmMG"
+ },
+ "diterbitkan_pada": "2026-12-11T01:53:54Z",
+ "dikemaskini": "2026-12-11T01:53:54Z"
 }
