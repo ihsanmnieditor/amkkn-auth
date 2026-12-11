@@ -1,0 +1,26 @@
+name: Hos video dari Drive
+on:
+  workflow_dispatch:
+    inputs:
+      drive_id:
+        default: "13G2wgzFyEJPAvS9KWeiPQOrZMi5HDTgl"
+      nama:
+        default: "2026-12-11-throwback-pmx-bangkok"
+permissions:
+  contents: write
+jobs:
+  hos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install gdown
+      - run: |
+          mkdir -p media/video
+          gdown --id "${{ inputs.drive_id }}" -O "media/video/${{ inputs.nama }}.mp4"
+          ls -l media/video
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add media/video
+          git commit -m "Hos video ${{ inputs.nama }} dari Drive"
+          git push
