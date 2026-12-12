@@ -5,6 +5,7 @@
  "video_url": null,
  "diluluskan_pada": "2026-12-12T11:29:29.123Z",
  "hantar": true,
- "status": null,
- "ralat": null
+ "status": "PROCESSING_DOWNLOAD",
+ "ralat": null,
+ "dihantar_pada": "2026-12-12T14:05:15Z"
 }
