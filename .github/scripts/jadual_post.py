@@ -10,7 +10,7 @@ Skrip ini berjalan setiap 5 minit (dan sebaik post.json berubah) dan menerbitkan
   X                             -> manual (peringatan melalui isu GitHub)
 
 post.json: {id, tajuk, platform[], masa_terbit (ISO UTC), sekarang, kapsyen, kapsyen_fb, thread[], komen_pertama,
-            topik_threads, tajuk_tiktok, kapsyen_tiktok, poster_fail, poster_ref, tanpa_poster, batal, status,
+            topik_threads, tajuk_tiktok, kapsyen_tiktok, poster_fail, poster_ref, tanpa_poster, video_url, batal, status,
             hasil{}, pautan{}, diterbitkan_pada}
 status: null (menunggu) | BERJAYA | SEBAHAGIAN | GAGAL | TERLEPAS | DIBATAL
 
@@ -20,6 +20,7 @@ import datetime, io, json, os, shutil, subprocess, sys, time, urllib.parse, urll
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meta_post as M  # noqa: E402
+import karusel_meta as K  # noqa: E402  (karusel: FB multi-foto, IG & Threads CAROUSEL)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LEWAT_MAKS = datetime.timedelta(hours=3)       # lebih lewat daripada ini: TERLEPAS, Ketua tetapkan semula
@@ -80,23 +81,94 @@ def poster_awam(t, d):
     return None, 'poster belum boleh diakses di GitHub Pages (lebih 6 minit)'
 
 
+def senarai_poster_jauh(t, tok):
+    """Laluan PNG poster dalam repo peribadi, mengikut urutan slaid.
+    - `poster_fails` (senarai) jika ada.
+    - `poster_fail` bernama 01-... = karusel: semua PNG dalam folder itu (kecuali pratonton), mengikut nama.
+    - lain: satu poster sahaja."""
+    if t.get('poster_fails'): return list(t['poster_fails'])
+    path = t.get('poster_fail')
+    if not path: return []
+    if not os.path.basename(path).startswith('01-'): return [path]
+    folder = os.path.dirname(path)
+    url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(folder)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
+    req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github+json'})
+    items = json.load(urllib.request.urlopen(req, timeout=60))
+    return [i['path'] for i in sorted(items, key=lambda i: i['name'])
+            if i.get('type') == 'file' and i['name'].lower().endswith('.png') and not i['name'].startswith('pratonton')]
+
+
 def ambil_poster(t, d):
-    """Pastikan jadual/<id>/poster.jpg wujud. Pulang True jika ada (atau post teks sahaja)."""
-    f = os.path.join(d, 'poster.jpg')
-    if os.path.exists(f) or t.get('tanpa_poster'): return True
-    path, tok = t.get('poster_fail'), os.environ.get('AITEAM_PAT')
-    if not path or not tok: return False
-    for cuba in dict.fromkeys([path, os.path.dirname(path) + '/poster.png']):
-        url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(cuba)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
+    """Muat turun semua poster tugasan ke jadual/<id>/poster_<n>.jpg (poster.jpg = pertama).
+    Pulang senarai fail tempatan ([] jika post teks/video), atau None jika gagal (cuba semula dalam 5 minit).
+    Karusel: jika SATU slaid gagal, tiada yang diterbitkan (tiada karusel separuh)."""
+    if t.get('tanpa_poster') or t.get('video_url'): return []
+    tok = os.environ.get('AITEAM_PAT')
+    if not tok: return None
+    try: senarai = senarai_poster_jauh(t, tok)
+    except Exception as e:
+        print('senarai poster gagal:', t.get('id'), str(e)[:200], file=sys.stderr); return None
+    if not senarai: return None
+    if len(senarai) > 10: print('karusel melebihi 10 imej:', t.get('id'), file=sys.stderr); return None
+    tempatan = []
+    for i, path in enumerate(senarai):
+        f = os.path.join(d, f'poster_{i}.jpg'); tempatan.append(f)
+        if os.path.exists(f): continue
+        url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(path)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
         req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github.raw'})
         try:
             data = urllib.request.urlopen(req, timeout=60).read()
             from PIL import Image
             Image.open(io.BytesIO(data)).convert('RGB').save(f, 'JPEG', quality=92, optimize=True)
-            return True
         except Exception as e:
-            print('poster gagal:', t.get('id'), cuba, str(e)[:200], file=sys.stderr)
-    return False
+            print('poster gagal:', t.get('id'), path, str(e)[:200], file=sys.stderr); return None
+    shutil.copyfile(tempatan[0], os.path.join(d, 'poster.jpg'))
+    return tempatan
+
+
+def poster_awam_banyak(t, d, tempatan):
+    """Commit SEMUA poster slaid (jadual/<id>/poster_<n>.jpg) dalam satu commit, tunggu GitHub Pages siarkan semuanya.
+    Pulang (senarai_url, None) atau (None, ralat)."""
+    rels = [os.path.relpath(f, ROOT).replace(os.sep, '/') for f in tempatan]
+    try:
+        git('add', *rels)
+        if git('diff', '--cached', '--quiet', check=False).returncode != 0:
+            git('-c', 'user.name=amkkn-penjadual', '-c', 'user.email=actions@users.noreply.github.com',
+                'commit', '-qm', f"Penjadual: poster {t['id']} ({len(rels)} slaid)")
+            for _ in range(4):
+                if git('push', '-q', check=False).returncode == 0: break
+                git('pull', '-q', '--rebase', '--autostash', check=False)
+            else:
+                return None, 'poster gagal di-push ke GitHub (cuba semula dalam 5 minit)'
+    except Exception as e:
+        return None, f'git poster: {str(e)[:300]}'
+    urls = [f"{SITE}/{r}" for r in rels]
+    belum, mula = list(urls), time.time()
+    while belum and time.time() - mula < 360:
+        belum = [u for u in belum if not siar(u)]
+        if belum: time.sleep(15)
+    if belum: return None, 'poster belum boleh diakses di GitHub Pages (lebih 6 minit)'
+    return urls, None
+
+
+def siar(url):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, method='HEAD'), timeout=20) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def tunggu_video(url, had=420):
+    """Pastikan URL video awam (GitHub Pages) boleh diakses sebelum Meta/TikTok menariknya. Pulang ralat atau None."""
+    mula = time.time()
+    while time.time() - mula < had:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, method='HEAD'), timeout=20) as r:
+                if r.status == 200: return None
+        except Exception: pass
+        time.sleep(15)
+    return f'video belum boleh diakses (lebih {had // 60} minit): {url}'
 
 
 def antri_tiktok(pid, t, d):
@@ -104,13 +176,15 @@ def antri_tiktok(pid, t, d):
     a = os.path.join(ROOT, 'antrian', pid); os.makedirs(a, exist_ok=True)
     lama = baca(os.path.join(a, 'post.json')) or {}
     if lama.get('status') in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE'): return 'sudah'
+    vu = t.get('video_url')
     poster = os.path.join(d, 'poster.jpg')
-    if not os.path.exists(poster): return 'tiada_poster'
-    shutil.copyfile(poster, os.path.join(a, 'poster.jpg'))
+    if not vu:
+        if not os.path.exists(poster): return 'tiada_poster'
+        shutil.copyfile(poster, os.path.join(a, 'poster.jpg'))
     tulis(os.path.join(a, 'post.json'), {
         'tajuk': (t.get('tajuk_tiktok') or t.get('tajuk') or '')[:90],
         'kapsyen': (t.get('kapsyen_tiktok') or t.get('kapsyen_fb') or t.get('kapsyen') or '')[:2200],
-        'gambar': 'poster.jpg', 'video_url': None, 'diluluskan_pada': t.get('diluluskan_pada'),
+        'gambar': None if vu else 'poster.jpg', 'video_url': vu or None, 'diluluskan_pada': t.get('diluluskan_pada'),
         'hantar': True, 'status': None, 'ralat': None})
     return 'antri'
 
@@ -119,32 +193,63 @@ def terbit(t, d, dry):
     plat = t.get('platform') or []
     sudah = t.get('pautan') or {}
     hasil = dict(t.get('hasil') or {})
-    jpeg = open(os.path.join(d, 'poster.jpg'), 'rb').read() if os.path.exists(os.path.join(d, 'poster.jpg')) else None
+    jpegs = []  # poster_0.jpg, poster_1.jpg ... mengikut susunan slaid (karusel)
+    while os.path.exists(os.path.join(d, f'poster_{len(jpegs)}.jpg')):
+        jpegs.append(open(os.path.join(d, f'poster_{len(jpegs)}.jpg'), 'rb').read())
+    if not jpegs and os.path.exists(os.path.join(d, 'poster.jpg')):
+        jpegs = [open(os.path.join(d, 'poster.jpg'), 'rb').read()]
+    jpeg = jpegs[0] if jpegs else None
     meta = [p for p in ('facebook', 'instagram', 'threads') if p in plat and p not in sudah]
     if dry:
-        return {'dry_run': True, 'meta': meta, 'poster': bool(jpeg), 'tiktok': 'tiktok' in plat, 'x': 'x' in plat}, sudah
+        return {'dry_run': True, 'meta': meta, 'poster': bool(jpeg), 'video_url': t.get('video_url'), 'tiktok': 'tiktok' in plat, 'x': 'x' in plat}, sudah
+    vu = t.get('video_url')
+    if vu and meta:
+        ralat_v = tunggu_video(vu)
+        if ralat_v:
+            for p in meta: hasil[p] = {'ok': False, 'ralat': ralat_v}
+            meta = []
+    if vu and meta:  # post video: FB video, IG Reels, Threads video (tiada poster)
+        if 'facebook' in meta:
+            try: hasil['facebook'] = M.post_facebook_video(t, vu)
+            except Exception as e: hasil['facebook'] = {'ok': False, 'ralat': str(e)[:400]}
+        if 'instagram' in meta:
+            try: hasil['instagram'] = M.post_instagram(t, None, vu)
+            except Exception as e: hasil['instagram'] = {'ok': False, 'ralat': str(e)[:400]}
+        if 'threads' in meta:
+            try: hasil['threads'] = M.post_threads(t, None, video_url=vu)
+            except Exception as e: hasil['threads'] = {'ok': False, 'ralat': str(e)[:400]}
+        meta = []
+    fail = [os.path.join(d, f'poster_{i}.jpg') for i in range(len(jpegs))]
     if 'facebook' in meta:
         try:
-            fb, _ = M.post_facebook(t, jpeg); hasil['facebook'] = fb
+            fb, _ = K.facebook(M, t, jpegs) if len(jpegs) > 1 else M.post_facebook(t, jpeg); hasil['facebook'] = fb
         except Exception as e: hasil['facebook'] = {'ok': False, 'ralat': str(e)[:400]}
     if any(p in meta for p in ('instagram', 'threads')):
-        if jpeg:
-            url_gambar, ralat = poster_awam(t, d)
+        if fail:
+            try:
+                urls, ralat = poster_awam_banyak(t, d, fail)   # URL awam GitHub Pages untuk setiap slaid
+            except Exception as e:
+                urls, ralat = [], f'poster awam: {str(e)[:300]}'
         else:
-            url_gambar, ralat = None, None
+            urls, ralat = [], None
         if ralat:
             for p in ('instagram', 'threads'):
                 if p in meta: hasil[p] = {'ok': False, 'ralat': ralat}
         else:
+            karusel = len(urls) > 1
             if 'instagram' in meta:
-                try: hasil['instagram'] = M.post_instagram(t, url_gambar)
+                try: hasil['instagram'] = K.instagram(M, t, urls) if karusel else M.post_instagram(t, urls[0] if urls else None)
                 except Exception as e: hasil['instagram'] = {'ok': False, 'ralat': str(e)[:400]}
             if 'threads' in meta:
-                try: hasil['threads'] = M.post_threads(t, url_gambar)
+                try: hasil['threads'] = K.threads(M, t, urls) if karusel else M.post_threads(t, urls[0] if urls else None)
                 except Exception as e: hasil['threads'] = {'ok': False, 'ralat': str(e)[:400]}
     if 'tiktok' in plat and not (hasil.get('tiktok') or {}).get('ok'):
-        st = antri_tiktok(t['id'], t, d)
-        hasil['tiktok'] = {'ok': st in ('antri', 'sudah'), 'manual': True, 'nota': 'draf ke inbox TikTok' if st != 'tiada_poster' else 'tiada poster.jpg'}
+        try:
+            st = antri_tiktok(t['id'], t, d)
+            hasil['tiktok'] = {'ok': st in ('antri', 'sudah'), 'manual': True, 'nota': ('draf video ke inbox TikTok' if t.get('video_url') else 'draf ke inbox TikTok') if st != 'tiada_poster' else 'tiada poster.jpg'}
+            if st == 'tiada_poster': hasil['tiktok']['ralat'] = 'tiada poster.jpg'
+        except Exception as e:
+            hasil['tiktok'] = {'ok': False, 'manual': True, 'ralat': f'draf TikTok gagal: {str(e)[:300]}'}
     if 'x' in plat: hasil['x'] = {'ok': False, 'manual': True, 'nota': 'X: post manual'}
     pautan = {**sudah, **{p: h['url'] for p, h in hasil.items() if p in ('facebook', 'instagram', 'threads') and h.get('ok') and h.get('url')}}
     return hasil, pautan
@@ -158,7 +263,10 @@ def peringatan(t, hasil):
         k = (h or {}).get('komen')
         if k: b.append(f"  - komen pertama: " + ('berjaya' if k.get('ok') else f"GAGAL ({k.get('jenis', '')}): tampal manual"))
     if 'tiktok' in hasil:
-        b.append(f"- **TikTok**: PERINGATAN: draf TikTok dah masuk inbox, sila post manual. Tajuk: {t.get('tajuk_tiktok') or t.get('tajuk', '')}")
+        if (hasil['tiktok'] or {}).get('ok'):
+            b.append(f"- **TikTok**: PERINGATAN: draf TikTok dah masuk inbox, sila post manual. Tajuk: {t.get('tajuk_tiktok') or t.get('tajuk', '')}")
+        else:
+            b.append(f"- **TikTok**: GAGAL menyediakan draf ({(hasil['tiktok'] or {}).get('ralat', 'sebab tidak diketahui')[:200]}). Guna alat/tiktok-antrian.py secara manual.")
     if 'x' in hasil:
         b += ['- **X**: PERINGATAN: post manual X. Teks thread:', '']
         for i, x in enumerate(t.get('thread') or [t.get('kapsyen', '')], 1): b += [f'{i}/', '```', x, '```']
@@ -184,17 +292,27 @@ def main():
             t.update(status='TERLEPAS', dikemaskini=iso(now), nota='Terlepas jadual lebih 3 jam; Ketua tetapkan semula di Bilik Fail.')
             if not dry: tulis(f, t)
             ringkas.append({'id': pid, 'status': 'TERLEPAS'}); nota.append(f"## {t.get('tajuk', pid)}\n\nTERLEPAS jadual ({t.get('masa_terbit')}). Tetapkan semula di Bilik Fail."); continue
-        if not dry and not ambil_poster(t, d):
+        if not dry and ambil_poster(t, d) is None:
             if not t.get('menunggu_poster'):
                 t['menunggu_poster'] = iso(now); tulis(f, t)
                 nota.append(f"## {t.get('tajuk', pid)}\n\nPoster belum dapat diambil (semak secret AITEAM_PAT atau fail {t.get('poster_fail')}). Post ditahan; dicuba setiap 5 minit sehingga 3 jam.")
             continue
-        hasil, pautan = terbit(t, d, dry)
+        try:
+            hasil, pautan = terbit(t, d, dry)
+        except Exception as e:
+            # Ralat tak dijangka: rekod, jangan ulang automatik (elak post Meta berganda), teruskan post lain
+            if not dry:
+                t.update(status='GAGAL', dikemaskini=iso(now), ralat=f'penjadual: {str(e)[:400]}')
+                tulis(f, t)
+                nota.append(f"## {t.get('tajuk', pid)}\n\nGAGAL penjadual: {str(e)[:300]}. Semak dan post manual jika perlu.")
+            ringkas.append({'id': pid, 'status': 'GAGAL'}); continue
         if dry: ringkas.append({'id': pid, **hasil}); continue
         meta = [p for p in ('facebook', 'instagram', 'threads') if p in (t.get('platform') or [])]
         ok = [p for p in meta if (hasil.get(p) or {}).get('ok') or p in pautan]
+        tt_gagal = 'tiktok' in (t.get('platform') or []) and not (hasil.get('tiktok') or {}).get('ok')
+        semua = len(ok) == len(meta) and not tt_gagal
         t.update(hasil=hasil, pautan=pautan, dikemaskini=iso(now),
-                 status='BERJAYA' if len(ok) == len(meta) else ('SEBAHAGIAN' if ok else ('GAGAL' if meta else 'BERJAYA')))
+                 status='BERJAYA' if semua else ('SEBAHAGIAN' if ok else 'GAGAL'))
         if ok: t['diterbitkan_pada'] = t.get('diterbitkan_pada') or iso(now)
         tulis(f, t)
         if (hasil.get('tiktok') or {}).get('ok'): tiktok.append(pid)
