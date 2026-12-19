@@ -4,7 +4,13 @@
 Pejabat AI menulis jadual/<id>/post.json bila Ketua tekan Luluskan / Post sekarang / tukar jadual
 (melalui connector GitHub). Poster diambil dari repo peribadi aiteam.amkkn (poster_fail, poster_ref) pada masa
 posting sahaja (secret AITEAM_PAT, Contents: read), supaya poster belum lulus tidak masuk repo awam ini.
-Skrip ini berjalan setiap 5 minit (dan sebaik post.json berubah) dan menerbitkan post yang sudah tiba masanya:
+Peraturan Ketua (19 Dis 2026):
+  1. masa_terbit yang Ketua tetapkan ialah masa post. Post terbit pada masa itu (cron 5 minit).
+  2. "Post sekarang" (sekarang: true) = post terus: masa_terbit ditukar kepada masa semasa (UTC) walaupun jadual
+     asal kemudian (asal disimpan dalam masa_terbit_asal); workflow dicetuskan terus oleh push jadual/**.
+  3. Tiada had bilangan post dan tiada had lewat: post yang masa_terbit sudah tiba diterbitkan walau lewat berapa lama.
+  Poster tiada di repo sumber (404) -> GAGAL dengan ralat yang jelas (bukan ditahan senyap).
+Skrip ini menerbitkan post yang sudah tiba masanya:
   Facebook, Instagram, Threads  -> Graph API (secrets META_PAGE_TOKEN, META_IG_TOKEN, META_THREADS_TOKEN)
   TikTok                        -> draf ke inbox (antrian/<id>/, dihantar oleh tiktok_backend.py dalam job yang sama)
   X                             -> manual (peringatan melalui isu GitHub)
@@ -12,19 +18,18 @@ Skrip ini berjalan setiap 5 minit (dan sebaik post.json berubah) dan menerbitkan
 post.json: {id, tajuk, platform[], masa_terbit (ISO UTC), sekarang, kapsyen, kapsyen_fb, thread[], komen_pertama,
             topik_threads, tajuk_tiktok, kapsyen_tiktok, poster_fail, poster_ref, tanpa_poster, video_url, batal, status,
             hasil{}, pautan{}, diterbitkan_pada}
-status: null (menunggu) | BERJAYA | SEBAHAGIAN | GAGAL | TERLEPAS | DIBATAL
+status: null (menunggu) | BERJAYA | SEBAHAGIAN | GAGAL | DIBATAL
 
 Perintah: python3 jadual_post.py [--dry-run]   -> cetak JSON ringkasan; tulis peringatan ke /tmp/peringatan.md
 """
-import datetime, io, json, os, shutil, subprocess, sys, time, urllib.parse, urllib.request
+import datetime, io, json, os, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meta_post as M  # noqa: E402
 import karusel_meta as K  # noqa: E402  (karusel: FB multi-foto, IG & Threads CAROUSEL)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LEWAT_MAKS = datetime.timedelta(hours=3)       # lebih lewat daripada ini: TERLEPAS, Ketua tetapkan semula
-AKHIR = {'BERJAYA', 'SEBAHAGIAN', 'GAGAL', 'TERLEPAS', 'DIBATAL'}
+AKHIR = {'BERJAYA', 'SEBAHAGIAN', 'GAGAL', 'DIBATAL'}
 UTC = datetime.timezone.utc
 kini = lambda: datetime.datetime.now(UTC)
 iso = lambda d: d.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -45,6 +50,23 @@ def masa(s):
 
 
 SUMBER = 'ihsanmnieditor/aiteam.amkkn'
+
+
+class PosterTiada(Exception):
+    """Fail poster (poster_fail / poster_fails) tiada di repo sumber (HTTP 404) atau poster_fail kosong.
+    Kekal: tidak dicuba semula; post ditanda GAGAL supaya Ketua betulkan poster_fail."""
+
+
+def api_sumber(path, ref, tok, accept='application/vnd.github+json'):
+    """GET contents API repo poster. 404 -> PosterTiada (dengan laluan penuh); ralat lain dibiarkan (cuba semula)."""
+    url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(path)}?ref={urllib.parse.quote(ref)}"
+    req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': accept})
+    try:
+        return urllib.request.urlopen(req, timeout=60).read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise PosterTiada(f'poster tiada (404): {SUMBER}@{ref}:{path}') from None
+        raise
 
 
 SITE = 'https://ihsanmnieditor.github.io/amkkn-auth'
@@ -88,38 +110,56 @@ def senarai_poster_jauh(t, tok):
     - lain: satu poster sahaja."""
     if t.get('poster_fails'): return list(t['poster_fails'])
     path = t.get('poster_fail')
-    if not path: return []
+    if not path: raise PosterTiada('poster_fail kosong dalam post.json (dan bukan tanpa_poster / video_url)')
     if not os.path.basename(path).startswith('01-'): return [path]
-    folder = os.path.dirname(path)
-    url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(folder)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
-    req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github+json'})
-    items = json.load(urllib.request.urlopen(req, timeout=60))
-    return [i['path'] for i in sorted(items, key=lambda i: i['name'])
-            if i.get('type') == 'file' and i['name'].lower().endswith('.png') and not i['name'].startswith('pratonton')]
+    folder, ref = os.path.dirname(path), t.get('poster_ref') or 'main'
+    items = json.loads(api_sumber(folder, ref, tok))
+    if not isinstance(items, list): raise PosterTiada(f'folder karusel bukan folder: {SUMBER}@{ref}:{folder}')
+    senarai = [i['path'] for i in sorted(items, key=lambda i: i['name'])
+               if i.get('type') == 'file' and i['name'].lower().endswith('.png') and not i['name'].startswith('pratonton')]
+    if path not in senarai: raise PosterTiada(f'poster tiada (404): {SUMBER}@{ref}:{path}')
+    return senarai
+
+
+def semak_poster(t):
+    """Dry-run: pastikan setiap fail poster wujud di repo sumber tanpa memuat turun. Pulang teks keputusan."""
+    if t.get('tanpa_poster') or t.get('video_url'): return 'tidak perlu'
+    tok = os.environ.get('AITEAM_PAT')
+    if not tok: return 'tidak disemak (tiada AITEAM_PAT)'
+    ref = t.get('poster_ref') or 'main'
+    try:
+        senarai = senarai_poster_jauh(t, tok)
+        for path in senarai: api_sumber(path, ref, tok)
+        return f'ada ({len(senarai)} fail)'
+    except PosterTiada as e:
+        return f'GAGAL: {e}'
+    except Exception as e:
+        return f'tidak dapat disemak: {str(e)[:200]}'
 
 
 def ambil_poster(t, d):
     """Muat turun semua poster tugasan ke jadual/<id>/poster_<n>.jpg (poster.jpg = pertama).
-    Pulang senarai fail tempatan ([] jika post teks/video), atau None jika gagal (cuba semula dalam 5 minit).
+    Pulang senarai fail tempatan ([] jika post teks/video), atau None jika gagal sementara (cuba semula dalam 5 minit).
+    Fail poster tiada (404) / poster_fail kosong -> PosterTiada (pemanggil tandakan GAGAL).
     Karusel: jika SATU slaid gagal, tiada yang diterbitkan (tiada karusel separuh)."""
     if t.get('tanpa_poster') or t.get('video_url'): return []
     tok = os.environ.get('AITEAM_PAT')
     if not tok: return None
     try: senarai = senarai_poster_jauh(t, tok)
+    except PosterTiada: raise
     except Exception as e:
         print('senarai poster gagal:', t.get('id'), str(e)[:200], file=sys.stderr); return None
-    if not senarai: return None
+    if not senarai: raise PosterTiada(f"tiada PNG poster dalam folder {os.path.dirname(t.get('poster_fail') or '')}")
     if len(senarai) > 10: print('karusel melebihi 10 imej:', t.get('id'), file=sys.stderr); return None
     tempatan = []
     for i, path in enumerate(senarai):
         f = os.path.join(d, f'poster_{i}.jpg'); tempatan.append(f)
         if os.path.exists(f): continue
-        url = f"https://api.github.com/repos/{SUMBER}/contents/{urllib.parse.quote(path)}?ref={urllib.parse.quote(t.get('poster_ref') or 'main')}"
-        req = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github.raw'})
         try:
-            data = urllib.request.urlopen(req, timeout=60).read()
+            data = api_sumber(path, t.get('poster_ref') or 'main', tok, 'application/vnd.github.raw')
             from PIL import Image
             Image.open(io.BytesIO(data)).convert('RGB').save(f, 'JPEG', quality=92, optimize=True)
+        except PosterTiada: raise
         except Exception as e:
             print('poster gagal:', t.get('id'), path, str(e)[:200], file=sys.stderr); return None
     shutil.copyfile(tempatan[0], os.path.join(d, 'poster.jpg'))
@@ -287,15 +327,27 @@ def main():
             if not dry: tulis(f, t)
             ringkas.append({'id': pid, 'status': 'DIBATAL'}); continue
         m = masa(t.get('masa_terbit'))
-        if not t.get('sekarang') and (not m or now < m): continue
-        if not t.get('sekarang') and now - m > LEWAT_MAKS:
-            t.update(status='TERLEPAS', dikemaskini=iso(now), nota='Terlepas jadual lebih 3 jam; Ketua tetapkan semula di Bilik Fail.')
+        if t.get('sekarang') and (not m or m > now):
+            # Post sekarang = post terus: masa_terbit menjadi masa semasa walaupun jadual asal kemudian
+            t['masa_terbit_asal'] = t.get('masa_terbit'); t['masa_terbit'] = iso(now); m = now
             if not dry: tulis(f, t)
-            ringkas.append({'id': pid, 'status': 'TERLEPAS'}); nota.append(f"## {t.get('tajuk', pid)}\n\nTERLEPAS jadual ({t.get('masa_terbit')}). Tetapkan semula di Bilik Fail."); continue
-        if not dry and ambil_poster(t, d) is None:
+        if not m or now < m: continue
+        # Tiada had lewat: masa_terbit sudah tiba -> terbit, walau lewat berapa lama pun
+        if dry:
+            ringkas.append({'id': pid, 'masa_terbit': t['masa_terbit'], **terbit(t, d, True)[0], 'poster': semak_poster(t)}); continue
+        try:
+            tempatan = ambil_poster(t, d)
+        except PosterTiada as e:
+            t.update(status='GAGAL', dikemaskini=iso(now), ralat=str(e))
+            tulis(f, t)
+            ringkas.append({'id': pid, 'status': 'GAGAL', 'ralat': str(e)})
+            nota.append(f"## {t.get('tajuk', pid)}\n\nGAGAL: {e}.\n\nBetulkan `poster_fail` / `poster_ref` dalam jadual/{pid}/post.json, "
+                        "kosongkan status; post terus diterbitkan sebaik post.json disimpan (push mencetuskan workflow).")
+            continue
+        if tempatan is None:
             if not t.get('menunggu_poster'):
                 t['menunggu_poster'] = iso(now); tulis(f, t)
-                nota.append(f"## {t.get('tajuk', pid)}\n\nPoster belum dapat diambil (semak secret AITEAM_PAT atau fail {t.get('poster_fail')}). Post ditahan; dicuba setiap 5 minit sehingga 3 jam.")
+                nota.append(f"## {t.get('tajuk', pid)}\n\nPoster belum dapat diambil (semak secret AITEAM_PAT atau sambungan ke {SUMBER}; fail {t.get('poster_fail')}). Post ditahan dan dicuba semula setiap 5 minit.")
             continue
         try:
             hasil, pautan = terbit(t, d, dry)
@@ -306,7 +358,6 @@ def main():
                 tulis(f, t)
                 nota.append(f"## {t.get('tajuk', pid)}\n\nGAGAL penjadual: {str(e)[:300]}. Semak dan post manual jika perlu.")
             ringkas.append({'id': pid, 'status': 'GAGAL'}); continue
-        if dry: ringkas.append({'id': pid, **hasil}); continue
         meta = [p for p in ('facebook', 'instagram', 'threads') if p in (t.get('platform') or [])]
         ok = [p for p in meta if (hasil.get(p) or {}).get('ok') or p in pautan]
         tt_gagal = 'tiktok' in (t.get('platform') or []) and not (hasil.get('tiktok') or {}).get('ok')

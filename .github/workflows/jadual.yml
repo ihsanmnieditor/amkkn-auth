@@ -1,6 +1,6 @@
 name: Penjadual posting
 # Hafsah | Pengurus Posting: terbitkan post yang Ketua luluskan di Pejabat AI, ikut tarikh + slot (atau Post sekarang).
-# Dicetuskan: setiap 5 minit, sebaik jadual/** berubah (Pejabat AI melalui connector GitHub), atau manual.
+# Dicetuskan setiap 5 minit untuk jadual, sebaik jadual/** berubah, atau manual untuk Post sekarang.
 on:
   schedule:
     - cron: '*/5 * * * *'
