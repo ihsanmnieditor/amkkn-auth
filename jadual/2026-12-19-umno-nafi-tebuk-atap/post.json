@@ -23,10 +23,40 @@
  "poster_ref": "ccr-a5d910f6-mnfshl",
  "diluluskan_pada": "2026-12-19T15:38:11.669Z",
  "batal": false,
- "status": null,
- "hasil": {},
- "pautan": {},
- "diterbitkan_pada": null,
- "dikemaskini": "2026-12-19T15:38:21.977Z",
+ "status": "BERJAYA",
+ "hasil": {
+  "facebook": {
+   "ok": true,
+   "id": "987857224408106_122137563333273085",
+   "url": "https://www.facebook.com/987857224408106_122137563333273085"
+  },
+  "instagram": {
+   "ok": true,
+   "id": "17918257143574599",
+   "url": "https://www.instagram.com/p/DhIwqDHJEWG/"
+  },
+  "threads": {
+   "ok": true,
+   "id": "18120909374030672",
+   "url": "https://www.threads.com/@amkkualanerus/post/DhIwrpyFEUo"
+  },
+  "tiktok": {
+   "ok": true,
+   "manual": true,
+   "nota": "draf ke inbox TikTok"
+  },
+  "x": {
+   "ok": false,
+   "manual": true,
+   "nota": "X: post manual"
+  }
+ },
+ "pautan": {
+  "facebook": "https://www.facebook.com/987857224408106_122137563333273085",
+  "instagram": "https://www.instagram.com/p/DhIwqDHJEWG/",
+  "threads": "https://www.threads.com/@amkkualanerus/post/DhIwrpyFEUo"
+ },
+ "diterbitkan_pada": "2026-12-19T16:28:54Z",
+ "dikemaskini": "2026-12-19T16:28:54Z",
  "menunggu_poster": "2026-12-19T16:00:14Z"
 }
