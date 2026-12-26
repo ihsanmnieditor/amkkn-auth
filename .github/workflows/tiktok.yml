@@ -1,15 +1,19 @@
 name: TikTok backend
 # Backend AMK KN AP-AI Office: tukar kod OAuth, hantar draf ke Inbox TikTok, putus sambungan.
-# Dicetuskan oleh: isu baharu daripada admin (butang di laman web), push antrian/ (auto selepas Ketua lulus), atau manual.
+# Dicetuskan oleh: isu baharu daripada admin (butang di laman web), push antrian/ (auto selepas Ketua lulus), jadual
+# 15 minit (send-pending + semak-terbit: draf yang sudah di-Post → pautan), atau manual.
 on:
   issues:
     types: [opened]
   push:
     branches: [main]
     paths: ['antrian/**']
+  schedule:
+    # Semak draf inbox yang sudah di-Post oleh Ketua (pautan hantaran → AI Office HQ). Setiap 15 minit.
+    - cron: '4,19,34,49 * * * *'
   workflow_dispatch:
     inputs:
-      perintah: {description: 'send-pending | index', default: send-pending}
+      perintah: {description: 'send-pending | semak-terbit | index', default: send-pending}
 permissions:
   contents: write
   issues: write

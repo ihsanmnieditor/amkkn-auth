@@ -10,7 +10,9 @@ Perintah:
   send <id>            hantar antrian/<id> ke Inbox TikTok (video.upload, draf foto)
   publish <id> <pilihan.json>  Direct Post (video.publish) dengan pilihan yang admin tetapkan di skrin Post to TikTok
   creator              kemas kini data/creator.json (creator_info)
-  send-pending         hantar semua item antrian yang `hantar: true` dan belum dihantar
+  send-pending         hantar semua item antrian yang `hantar: true` dan belum dihantar, kemudian semak-terbit
+  semak-terbit         draf inbox yang sudah di-Post oleh Ketua dari app → status PUBLISH_COMPLETE + pautan hantaran
+                       (status/fetch dengan publish_id; skop video.upload sedia ada; tiada skop baharu)
   disconnect           tarik balik akses (revoke) dan kosongkan status
 """
 import json, os, subprocess, sys, time, urllib.request, urllib.parse, datetime
@@ -21,6 +23,8 @@ REDIRECT = f'{SITE}/tiktok/callback/'
 KEY = os.environ.get('TIKTOK_CLIENT_KEY', '')
 SECRET = os.environ.get('TIKTOK_CLIENT_SECRET', '')
 REPO = os.environ.get('GITHUB_REPOSITORY', 'ihsanmnieditor/amkkn-auth')
+AKAUN = os.environ.get('TIKTOK_HANDLE') or 'amk_kualanerus'  # untuk pautan hantaran https://www.tiktok.com/@<akaun>/photo/<id>
+HARI_SEMAK = 14  # draf inbox disemak sehingga 14 hari selepas dihantar
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 kini = lambda: datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -128,7 +132,7 @@ def send(pid, akses=None):
             st = (http(f'{API}/v2/post/publish/status/fetch/', {'publish_id': pub}, token=akses).get('data') or {})
             if st.get('status') in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE', 'FAILED'): break
             time.sleep(3)
-    item.update(status=st.get('status'), ralat=st.get('fail_reason'), dihantar_pada=kini())
+    item.update(status=st.get('status'), ralat=st.get('fail_reason'), dihantar_pada=kini(), publish_id=pub)
     tulis(f'antrian/{pid}/post.json', item); indeks()
     print(f"{pid}: {st.get('status')}")
     if st.get('status') == 'FAILED': sys.exit(1)
@@ -161,6 +165,41 @@ def publish(pid, fail_pilihan):
     if st.get('status') == 'FAILED': sys.exit(1)
 
 
+def pautan(item, post_id):
+    return f"https://www.tiktok.com/@{AKAUN}/{'video' if item.get('video_url') else 'photo'}/{post_id}"
+
+
+def semak_terbit(akses=None):
+    """Draf inbox: selepas Ketua tekan Post dalam app, status/fetch → PUBLISH_COMPLETE; ID hantaran awam
+    (publicaly_available_post_id) dipulangkan selepas moderasi TikTok. Rekod status + pautan dalam post.json."""
+    had = time.time() - HARI_SEMAK * 86400
+    n = 0
+    for pid in sorted(os.listdir(os.path.join(ROOT, 'antrian'))):
+        it = baca(f'antrian/{pid}/post.json')
+        if not it or not it.get('publish_id') or it.get('post_id'): continue
+        if it.get('status') not in ('SEND_TO_USER_INBOX', 'PUBLISH_COMPLETE'): continue
+        try: dihantar = datetime.datetime.strptime(it.get('dihantar_pada') or '', '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc).timestamp()
+        except ValueError: continue
+        if dihantar < had: continue
+        akses = akses or token_akses()
+        st = (http(f'{API}/v2/post/publish/status/fetch/', {'publish_id': it['publish_id']}, token=akses).get('data') or {})
+        s = st.get('status')
+        if s == 'PUBLISH_COMPLETE':
+            ids = st.get('publicaly_available_post_id') or []
+            ubah = {'status': s}
+            if it.get('status') != s: ubah['diterbitkan_pada'] = kini()
+            if ids: ubah.update(post_id=str(ids[0]), url=pautan(it, ids[0]))
+            if any(it.get(k) != v for k, v in ubah.items()):
+                it.update(ubah); tulis(f'antrian/{pid}/post.json', it); n += 1
+                print(f"{pid}: {s} {ubah.get('url') or '(menunggu moderasi TikTok untuk pautan)'}")
+        elif s == 'FAILED' and it.get('status') != 'FAILED':
+            it.update(status='FAILED', ralat=st.get('fail_reason')); tulis(f'antrian/{pid}/post.json', it); n += 1
+            print(f'{pid}: FAILED {st.get("fail_reason")}')
+    if n: indeks()
+    print(f'semak-terbit: {n} dikemas kini')
+    return akses
+
+
 def send_pending():
     akses = None
     for pid in sorted(os.listdir(os.path.join(ROOT, 'antrian'))):
@@ -169,6 +208,7 @@ def send_pending():
             if it.get('status') == 'FAILED': it['cuba_semula'] = True; tulis(f'antrian/{pid}/post.json', it)
             akses = akses or token_akses(); send(pid, akses)
     indeks()
+    semak_terbit(akses)
 
 
 def indeks():
@@ -176,7 +216,7 @@ def indeks():
     d = os.path.join(ROOT, 'antrian')
     for pid in sorted(os.listdir(d), reverse=True):
         it = baca(f'antrian/{pid}/post.json')
-        if it: out.append({'id': pid, **{k: it.get(k) for k in ('tajuk', 'kapsyen', 'gambar', 'status', 'dihantar_pada', 'diluluskan_pada', 'mod', 'privasi')}})
+        if it: out.append({'id': pid, **{k: it.get(k) for k in ('tajuk', 'kapsyen', 'gambar', 'status', 'dihantar_pada', 'diluluskan_pada', 'mod', 'privasi', 'diterbitkan_pada', 'url')}})
     tulis('antrian/index.json', out)
 
 
@@ -196,4 +236,4 @@ if __name__ == '__main__':
     c = sys.argv[1]
     {'connect': lambda: connect(sys.argv[2]), 'send': lambda: send(sys.argv[2]), 'send-pending': send_pending,
      'publish': lambda: publish(sys.argv[2], sys.argv[3]), 'creator': creator,
-     'disconnect': disconnect, 'index': indeks}[c]()
+     'disconnect': disconnect, 'index': indeks, 'semak-terbit': semak_terbit}[c]()
